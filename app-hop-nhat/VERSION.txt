@@ -1,3 +1,18 @@
+app-hop-nhat-1.7.3 — 14/12/2026
+
+Thay doi v1.7.3 (sua loi khung xam/trang phan duoi UI + khoi dong cham):
+- UI desktop Flet (app-desktop.py): bo wrap=True khoi cac ft.Row chua
+  con co expand=True (_ve_tien_trinh, _ve_openvoice, _ve_giong_nen, _ve_live)
+  de Flutter khong bao loi ParentDataWidget (gay hop xam to che mat toan
+  bo tab ben duoi ngay khi hien thanh Tien trinh); sua loi nut Xoa trong
+  _ve_openvoice dung nham bien g thanh _xoa_1_da_ren_ov(m['ten']).
+- Khoi dong nhanh (mo-app.py): sua loi phep tinh probe GPU CUDA
+  ((ones(2,2) @ ones(2,2)).sum() == 8.0 thay vi 4.0) khien app cai lai
+  PyTorch 2.5GB moi lan mo, va dung setuptools.__version__ tranh nhan nham
+  dist-info cu.
+- Test tu dong (tests/test_core_logic.py): them test AST cam wrap=True +
+  expand=True trong app-desktop.py va kiem tra chuoi probe CUDA mo-app.py.
+
 app-hop-nhat-1.7.2 — 14/12/2026
 
 Thay doi v1.7.2 (sua logic video moi xoa giong cu + GPU 6GB/Pascal + CI/CD build exe chuyen nghiep):

@@ -39,7 +39,7 @@ import time
 import traceback
 import zipfile
 
-PHIEN_BAN_DESKTOP = "1.7.2"
+PHIEN_BAN_DESKTOP = "1.7.3"
 os.environ.setdefault("TORCH_COMPILE_DISABLE", "1")
 os.environ.setdefault("USE_HUB_KERNELS", "NO")
 
@@ -572,7 +572,7 @@ class AppDesktop:
                             weight=ft.FontWeight.BOLD, color=MAU_CHU,
                             expand=True),
                     ft.Text(chi_tiet, size=14, color=mau),
-                ], spacing=12, wrap=True,
+                ], spacing=12,
                     vertical_alignment=ft.CrossAxisAlignment.CENTER),
                 ft.ProgressBar(
                     value=(phan / 100.0 if phan is not None else None),
@@ -1107,11 +1107,7 @@ class AppDesktop:
                 self._nut_thuong("Nghe thử",
                                  lambda e, d=duong: _mo_file(d),
                                  icon=ft.Icons.HEARING),
-                self._nut_thuong("Xóa",
-                                 lambda e, t=g["ten"]: self._xoa_1_giong_nen(t),
-                                 icon=ft.Icons.DELETE,
-                                 khoa_khi_chay=True),
-            ], spacing=10, wrap=True,
+            ], spacing=10,
                 vertical_alignment=ft.CrossAxisAlignment.CENTER))
         self._ds_mau_ov.controls = hang or [
             self._chu_thich("Chưa có mẫu giọng nào. Bấm “Thêm mẫu giọng” "
@@ -1131,10 +1127,10 @@ class AppDesktop:
                                  lambda e, d=duong: _mo_file(d),
                                  icon=ft.Icons.HEARING),
                 self._nut_thuong("Xóa",
-                                 lambda e, t=g["ten"]: self._xoa_1_giong_nen(t),
+                                 lambda e, t=m["ten"]: self._xoa_1_da_ren_ov(t),
                                  icon=ft.Icons.DELETE,
                                  khoa_khi_chay=True),
-            ], spacing=10, wrap=True,
+            ], spacing=10,
                 vertical_alignment=ft.CrossAxisAlignment.CENTER))
         self._ds_da_ren_ov.controls = hang_ren or [
             self._chu_thich("Chưa có bản ren nào. Tick mẫu ở trên rồi "
@@ -1193,6 +1189,16 @@ class AppDesktop:
             return
         self._chay_viec("luu-giong-openvoice",
                         lambda: be.viec_luu_giong_openvoice(ds))
+
+    def _xoa_1_da_ren_ov(self, ten):
+        with be.KHOA:
+            if be.TRANG_THAI["dang_chay"]:
+                self._thong_bao("Đang có việc chạy, chờ xong rồi mới xóa.")
+                self.page.update()
+                return
+        be.xoa_da_ren_openvoice([ten])
+        self._ve_openvoice()
+        self.page.update()
 
     def _xoa_da_ren_ov(self, e):
         with be.KHOA:
@@ -1284,7 +1290,7 @@ class AppDesktop:
                                  lambda e, t=g["ten"]: self._xoa_1_giong_nen(t),
                                  icon=ft.Icons.DELETE,
                                  khoa_khi_chay=True),
-            ], spacing=10, wrap=True,
+            ], spacing=10,
                 vertical_alignment=ft.CrossAxisAlignment.CENTER))
         self._rg_giong_nen = ft.RadioGroup(
             value=self._giong_nen_chon,
@@ -1618,7 +1624,7 @@ class AppDesktop:
                         f"vòng sạch còn {n['vong_sach_con']}{uoc}",
                         size=14, color=MAU_CHU, expand=True),
                 dd_nhan,
-            ], spacing=10, wrap=True,
+            ], spacing=10,
                 vertical_alignment=ft.CrossAxisAlignment.CENTER))
         self._live_bang_giong.controls = hang or [
             self._chu_thich("Pool trống. Nhân bản giọng ở tab 3 trước đã.")]

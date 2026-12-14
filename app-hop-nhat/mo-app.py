@@ -257,7 +257,8 @@ def _da_cai_du_thu_vien(python):
     """Kiem tra nhanh cac goi trong GOI_THU_VIEN da co san chua (tranh goi
     pip install qua mang moi lan mo app)."""
     kiem_tra = (
-        "import importlib.metadata as m, sys; "
+        "import importlib.metadata as m, sys, setuptools; "
+        "setuptools_ver = getattr(setuptools, '__version__', m.version('setuptools')); "
         "pkgs=['faster-whisper','soundfile','numpy','omnivoice','flet',"
         "'pyworld','praat-parselmouth','librosa','eng-to-ipa','inflect',"
         "'unidecode','pypinyin','cn2an','jieba','triton-windows',"
@@ -270,7 +271,7 @@ def _da_cai_du_thu_vien(python):
         "missing=[p for p in pkgs if not _co(p)]; "
         "assert not missing, missing; "
         "assert m.version('flet')=='1.1.2'; "
-        "assert int(m.version('setuptools').split('.')[0])<81"
+        "assert int(setuptools_ver.split('.')[0])<81"
     )
     try:
         ket = subprocess.run(
@@ -339,7 +340,7 @@ def kiem_tra_gpu(python):
         "import torch, sys; "
         "assert torch.cuda.is_available(); "
         "x = torch.ones((2, 2), device='cuda'); "
-        "assert (x @ x).sum().item() == 4.0; "
+        "assert (x @ x).sum().item() == 8.0; "
         "sys.exit(0)"
     )
     ket = subprocess.run(python + ["-c", probe], capture_output=True)

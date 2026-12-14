@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
 """Bo test logic cot loi cho app-hop-nhat (chay trong CI truoc khi build exe)."""
+import ast
 import importlib.util
 import json
 import os
@@ -163,6 +164,31 @@ class TestCoreLogic(unittest.TestCase):
             # Reusable voice banks MUST remain intact
             self.assertTrue(os.path.exists(sample_omni))
             self.assertTrue(os.path.exists(sample_ov))
+
+    def test_no_expand_inside_wrapped_row_in_desktop_ui(self):
+        desktop_path = os.path.join(APP_ROOT, "app", "app-desktop.py")
+        with open(desktop_path, encoding="utf-8") as f:
+            tree = ast.parse(f.read(), filename=desktop_path)
+        bad = []
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr == "Row":
+                has_wrap = any(
+                    k.arg == "wrap" and isinstance(k.value, ast.Constant) and k.value.value is True
+                    for k in node.keywords
+                )
+                if has_wrap:
+                    for sub in ast.walk(node):
+                        if (isinstance(sub, ast.keyword) and sub.arg == "expand"
+                                and isinstance(sub.value, ast.Constant) and sub.value.value is True):
+                            bad.append((node.lineno, sub.lineno))
+        self.assertEqual(bad, [], f"Flutter RenderError: expand=True inside Row(wrap=True) at {bad}")
+
+    def test_cuda_probe_math_consistent(self):
+        mo_path = os.path.join(APP_ROOT, "mo-app.py")
+        with open(mo_path, encoding="utf-8") as f:
+            src = f.read()
+        self.assertIn("(x @ x).sum().item() == 8.0", src)
+        self.assertNotIn("(x @ x).sum().item() == 4.0", src)
 
 
 if __name__ == "__main__":
