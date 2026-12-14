@@ -39,7 +39,7 @@ import time
 import traceback
 import zipfile
 
-PHIEN_BAN_DESKTOP = "1.7.4"
+PHIEN_BAN_DESKTOP = "1.7.5"
 os.environ.setdefault("TORCH_COMPILE_DISABLE", "1")
 os.environ.setdefault("USE_HUB_KERNELS", "NO")
 
@@ -450,6 +450,16 @@ class AppDesktop:
         # hiện khi có việc; việc không đo được tổng thì hiện
         # "Đang chạy" không % giả.
         self._ds_tien_trinh = ft.Column([], spacing=12)
+        self._nut_dung_toan_cuc = ft.FilledButton(
+            content=ft.Row([
+                ft.Icon(ft.Icons.STOP, size=18, color="#FFFFFF"),
+                ft.Text("Dừng ngay", size=14, weight=ft.FontWeight.BOLD,
+                        color="#FFFFFF"),
+            ], spacing=6, tight=True),
+            bgcolor=MAU_LOI, height=40, visible=False,
+            on_click=self._dung_viec,
+            style=ft.ButtonStyle(shape=ft.RoundedRectangleBorder(radius=10)),
+        )
         self._khung_tien_trinh = ft.Container(
             content=ft.Column([
                 ft.Row([
@@ -457,7 +467,8 @@ class AppDesktop:
                                  border_radius=ft.BorderRadius.all(3)),
                     ft.Text("Tiến trình", size=17,
                             weight=ft.FontWeight.BOLD,
-                            color=MAU_CHINH_DAM),
+                            color=MAU_CHINH_DAM, expand=True),
+                    self._nut_dung_toan_cuc,
                 ], spacing=10,
                     vertical_alignment=ft.CrossAxisAlignment.CENTER),
                 self._ds_tien_trinh,
@@ -806,6 +817,22 @@ class AppDesktop:
             label="Giữ nhạc/hiệu ứng nền của video gốc ở khoảng lặng "
                   "(chỉ bật khi video gốc có nhạc nền muốn giữ)",
             value=False)
+        self.dd_num_step = ft.Dropdown(
+            label="Chất lượng / tốc độ đọc OmniVoice (num_step)",
+            value="32",
+            width=430,
+            options=[
+                ft.dropdown.Option(
+                    key="16",
+                    text="16 bước — Nhanh gấp ~2× (khuyên dùng đọc nhiều giọng live)"),
+                ft.dropdown.Option(
+                    key="24",
+                    text="24 bước — Cân bằng nhanh & sạch (~25% nhanh hơn)"),
+                ft.dropdown.Option(
+                    key="32",
+                    text="32 bước — Nét nhất (mặc định, lâu hơn)"),
+            ],
+        )
         self.lbl_ket_qua_doc = self._chu_thich(
             "Đọc xong, nghe thử bản cuối và mở video đã ghép tiếng ở đây.")
         self._hang_ket_qua_doc = ft.Row([], spacing=10, wrap=True)
@@ -871,6 +898,7 @@ class AppDesktop:
                         "gốc. Mỗi giọng thành 1 giọng nền để nhân bản ở "
                         "tab 3."),
                     self.chk_giu_nen,
+                    self.dd_num_step,
                     ft.Row([
                         self._nut_chinh(
                             "Đọc bằng tất cả giọng đã tick + ghép khớp",
@@ -880,6 +908,8 @@ class AppDesktop:
                                          self._doc_clone,
                                          icon=ft.Icons.RECORD_VOICE_OVER,
                                          khoa_khi_chay=True),
+                        self._nut_thuong("Dừng ngay", self._dung_viec,
+                                         icon=ft.Icons.STOP),
                     ], spacing=12, wrap=True),
                     self.lbl_ket_qua_doc,
                     self._hang_ket_qua_doc,
@@ -1035,8 +1065,10 @@ class AppDesktop:
                             "ở bước 2a trước, hoặc tick lại giọng muốn dùng.")
             return
         giu_nen = bool(self.chk_giu_nen.value)
+        num_step = int(self.dd_num_step.value or 32)
         self._chay_viec("doc-nhieu-giong",
-                        lambda: be.viec_doc_nhieu_giong(ds, giu_nen))
+                        lambda: be.viec_doc_nhieu_giong(
+                            ds, giu_nen, num_step=num_step))
 
     def _doc_clone(self, e):
         self._luu_doan()
@@ -1051,8 +1083,10 @@ class AppDesktop:
             return
         ten = self._file_mau_clone
         giu_nen = bool(self.chk_giu_nen.value)
+        num_step = int(self.dd_num_step.value or 32)
         self._chay_viec("doc-clone",
-                        lambda: be.viec_doc_clone(ten, loi_mau, giu_nen))
+                        lambda: be.viec_doc_clone(
+                            ten, loi_mau, giu_nen, num_step=num_step))
 
     def _ve_ket_qua_doc(self):
         nut = []
@@ -1178,8 +1212,11 @@ class AppDesktop:
     def _dung_viec(self, e):
         ket = be.dung_viec_hien_tai()
         if not ket.get("da_dung"):
-            self._thong_bao("Không có việc ren/nhân bản nào đang chạy "
-                            "để dừng.")
+            self._thong_bao("Hiện không có việc nào đang chạy để dừng.")
+        try:
+            self.page.update()
+        except Exception:
+            pass
 
     def _luu_giong_ov(self, e):
         ds = [ten for ten, chk in self._tick_da_ren.items() if chk.value]
@@ -1252,7 +1289,92 @@ class AppDesktop:
             self._the(
                 "Pool bản biến thể đã nhân",
                 ft.Column([self._trang_thai_bien_tau], spacing=10)),
+            self._the(
+                "Chuyển file đã ren sang máy khác (.zip)",
+                ft.Column([
+                    self._chu_thich(
+                        "Đóng gói toàn bộ giọng nền đã ren xong, bản "
+                        "OpenVoice đã ren, video-cam và bảng đoạn thành 1 "
+                        "file .zip để chép sang máy khác nhân bản DSP hoặc "
+                        "phát OBS (bấm được ngay cả khi đang ren giọng)."),
+                    self._build_chuyen_may_controls(),
+                ], spacing=10)),
         ])
+
+    def _build_chuyen_may_controls(self):
+        self.chk_goi_giong_mau = ft.Checkbox(
+            label="Kèm kho giọng mẫu (giong-mau, mau-openvoice)", value=True)
+        self.chk_goi_bien_tau = ft.Checkbox(
+            label="Kèm luôn 81 bản biến tấu (file rất nặng — chỉ tick nếu muốn bê cả pool sang máy khác)",
+            value=False)
+        self.lbl_goi_chuyen_may = self._chu_thich(
+            "File .zip tạo ngay trong thư mục gốc của app và tự mở Explorer để gửi đi.")
+        return ft.Column([
+            self.chk_goi_giong_mau,
+            self.chk_goi_bien_tau,
+            ft.Row([
+                self._nut_chinh(
+                    "Đóng gói file đã ren (.zip)",
+                    self._dong_goi_chuyen_may,
+                    icon=ft.Icons.ARCHIVE,
+                    khoa_khi_chay=False),
+                self._nut_thuong(
+                    "Nhập gói từ máy khác (.zip)",
+                    self._nhap_goi_chuyen_may,
+                    icon=ft.Icons.UNARCHIVE,
+                    khoa_khi_chay=True),
+            ], spacing=12, wrap=True),
+            self.lbl_goi_chuyen_may,
+        ], spacing=8)
+
+    async def _dong_goi_chuyen_may(self, e):
+        self.lbl_goi_chuyen_may.value = "Đang đóng gói các file đã ren (.zip)…"
+        self.page.update()
+        gom_mau = bool(self.chk_goi_giong_mau.value)
+        gom_bt = bool(self.chk_goi_bien_tau.value)
+        try:
+            kq = await asyncio.to_thread(
+                be.dong_goi_chuyen_may, None, gom_mau, gom_bt)
+        except Exception as ex:
+            self.lbl_goi_chuyen_may.value = f"LỖI đóng gói: {ex}"
+            self._thong_bao(f"LỖI đóng gói chuyển máy: {ex}")
+            self.page.update()
+            return
+        self.lbl_goi_chuyen_may.value = (
+            f"Đã đóng gói xong: {kq['ten_file']} ({kq['dung_luong_mb']} MB, "
+            f"{kq['so_giong_nen']} giọng nền, {kq['so_openvoice_ren']} bản "
+            f"OpenVoice, {kq['so_file']} file).")
+        self.page.update()
+        _mo_file(GOC_APP)
+
+    async def _nhap_goi_chuyen_may(self, e):
+        with be.KHOA:
+            if be.TRANG_THAI["dang_chay"]:
+                self._thong_bao("Đang có việc chạy, chờ xong rồi mới nhập gói.")
+                self.page.update()
+                return
+        files = await self._file_picker.pick_files(
+            dialog_title="Chọn file .zip gói dữ liệu đã ren từ máy khác",
+            file_type=ft.FilePickerFileType.CUSTOM,
+            allowed_extensions=["zip"],
+            allow_multiple=False)
+        if not files or not files[0].path:
+            return
+        self.lbl_goi_chuyen_may.value = "Đang nhập gói dữ liệu vào app…"
+        self.page.update()
+        try:
+            kq = await asyncio.to_thread(
+                be.nhap_goi_chuyen_may, files[0].path)
+        except Exception as ex:
+            self.lbl_goi_chuyen_may.value = f"LỖI nhập gói: {ex}"
+            self._thong_bao(f"LỖI nhập gói: {ex}")
+            self.page.update()
+            return
+        self.lbl_goi_chuyen_may.value = (
+            f"Đã nhập xong {kq['so_file']} file — chuyển sang bước Nhân bản / "
+            "Phát live ngay được.")
+        self._ve_tat_ca()
+        self.page.update()
 
     def _ve_giong_nen(self, du_lieu=None):
         if du_lieu is None:
@@ -1447,13 +1569,20 @@ class AppDesktop:
                         "này. Đóng OBS trước khi bấm."),
                     ft.Row([
                         self._nut_chinh(
+                            "Mở OBS (áp dụng Scene ngay)",
+                            lambda e: self._mo_obs(),
+                            icon=ft.Icons.OPEN_IN_NEW,
+                            khoa_khi_chay=False),
+                        self._nut_chinh(
                             "Cài thẳng vào OBS (1 bấm)",
                             lambda e: self._cai_vao_obs(),
-                            icon=ft.Icons.AUTO_FIX_HIGH),
+                            icon=ft.Icons.AUTO_FIX_HIGH,
+                            khoa_khi_chay=False),
                         self._nut_thuong(
                             "Chỉ xuất file scene OBS",
                             lambda e: self._tao_scene_obs(),
-                            icon=ft.Icons.LIVE_TV),
+                            icon=ft.Icons.LIVE_TV,
+                            khoa_khi_chay=False),
                     ], spacing=12, wrap=True),
                     self._scene_obs_ket_qua,
                     ft.Text(
@@ -1490,7 +1619,8 @@ class AppDesktop:
                         self._nut_chinh(
                             "Dọn video đã dùng ngay",
                             lambda e: self._don_video_da_dung(),
-                            icon=ft.Icons.CLEANING_SERVICES),
+                            icon=ft.Icons.CLEANING_SERVICES,
+                            khoa_khi_chay=False),
                     ], spacing=12, wrap=True),
                     self._don_video_ket_qua,
                 ], spacing=10)),
@@ -1498,14 +1628,17 @@ class AppDesktop:
 
     def _don_video_da_dung(self):
         def _viec():
-            kq = be.don_video_da_dung()
-            dong = (f"Đã xóa {kq['so_file_da_xoa']} file, giải phóng "
-                    f"{kq['dung_luong_giai_phong_mb']} MB.")
-            if kq.get("ten_file_giu_lai"):
-                dong += f" Giữ lại bản mới nhất {kq['ten_file_giu_lai']}."
-            if kq.get("so_file_chua_xoa_duoc"):
-                dong += (f" {kq['so_file_chua_xoa_duoc']} file chưa xóa "
-                         "được (có thể OBS đang khóa/đang phát).")
+            try:
+                kq = be.don_video_da_dung()
+                dong = (f"Đã xóa {kq['so_file_da_xoa']} file, giải phóng "
+                        f"{kq['dung_luong_giai_phong_mb']} MB.")
+                if kq.get("ten_file_giu_lai"):
+                    dong += f" Giữ lại bản mới nhất {kq['ten_file_giu_lai']}."
+                if kq.get("so_file_chua_xoa_duoc"):
+                    dong += (f" {kq['so_file_chua_xoa_duoc']} file chưa xóa "
+                             "được (có thể OBS đang khóa/đang phát).")
+            except Exception as ex:
+                dong = f"LỖI dọn video: {ex}"
 
             def _ve():
                 self._don_video_ket_qua.controls = [
@@ -1513,50 +1646,76 @@ class AppDesktop:
                             color=MAU_CHU)]
                 self._ve_live()
             self.ui(_ve)
-            return kq
-        self._chay_viec("don-video-da-dung", _viec)
+        threading.Thread(target=_viec, daemon=True).start()
 
-
-    def _cai_vao_obs(self):
+    def _mo_obs(self):
         def _viec():
-            kq = be.cai_vao_obs()
-            dong = [
-                f"Đã cài thẳng vào OBS: bộ scene "
-                f"“{kq['obs_collection_name']}” "
-                "(đã gắn sẵn script obs-tron-app.py).",
-                f"File trong OBS: {kq['obs_scene_installed']}",
-                "Video Cam trỏ: " + (kq["video_cam_mix"] or
-                                      "(chưa có bản mix — script OBS sẽ "
-                                      "tự nạp bản đầu tiên)"),
-                "Mở OBS Studio lên là thấy sẵn bộ scene + script đang chạy!",
-            ]
-            if kq.get("obs_backup"):
-                dong.append("Bản sao lưu cấu hình cũ (.bak): "
-                            + ", ".join(kq["obs_backup"]))
+            try:
+                kq = be.mo_obs(tu_dong_cai_scene=True)
+                dong = [kq["thong_bao"]]
+                if kq.get("da_mo"):
+                    dong.append(f"OBS đang mở: {kq['obs_exe']}")
+                    cai = kq.get("cai_obs") or {}
+                    if cai.get("obs_scene_installed"):
+                        dong.append(f"Scene đang áp dụng: {cai['obs_scene_installed']}")
+                mau = MAU_OK if kq.get("da_mo") else MAU_CANH_BAO
+            except Exception as ex:
+                dong = [f"LỖI mở OBS: {ex}"]
+                mau = MAU_LOI
 
             def _ve():
                 self._scene_obs_ket_qua.controls = [
-                    ft.Text(d, size=14, color=MAU_OK if i == 0 else MAU_CHU)
+                    ft.Text(d, size=14, color=mau if i == 0 else MAU_CHU)
                     for i, d in enumerate(dong)]
             self.ui(_ve)
-            return kq
-        self._chay_viec("cai-vao-obs", _viec)
+        threading.Thread(target=_viec, daemon=True).start()
+
+    def _cai_vao_obs(self):
+        def _viec():
+            try:
+                kq = be.cai_vao_obs()
+                dong = [
+                    f"Đã cài thẳng vào OBS: bộ scene "
+                    f"“{kq['obs_collection_name']}” "
+                    "(đã gắn sẵn script obs-tron-app.py).",
+                    f"File trong OBS: {kq['obs_scene_installed']}",
+                    "Video Cam trỏ: " + (kq["video_cam_mix"] or
+                                          "(chưa có bản mix — script OBS sẽ "
+                                          "tự nạp bản đầu tiên)"),
+                    "Bấm nút 'Mở OBS (áp dụng Scene ngay)' ở bên trái để mở OBS luôn!",
+                ]
+                if kq.get("obs_backup"):
+                    dong.append("Bản sao lưu cấu hình cũ (.bak): "
+                                + ", ".join(kq["obs_backup"]))
+                mau = MAU_OK
+            except Exception as ex:
+                dong = [f"LỖI cài OBS: {ex}"]
+                mau = MAU_LOI
+
+            def _ve():
+                self._scene_obs_ket_qua.controls = [
+                    ft.Text(d, size=14, color=mau if i == 0 else MAU_CHU)
+                    for i, d in enumerate(dong)]
+            self.ui(_ve)
+        threading.Thread(target=_viec, daemon=True).start()
 
     def _tao_scene_obs(self):
         def _viec():
-            kq = be.tao_scene_obs()
-            dong = [f"Đã tạo scene OBS cho máy này:\n{kq['file_scene']}",
-                    "Video Cam trỏ: " + (kq["video_cam_mix"] or
-                                          "(chưa có bản mix — script OBS "
-                                          "sẽ tự nạp bản đầu tiên)")]
-            dong += [f"{i}. {d}" for i, d in enumerate(kq["huong_dan"], 1)]
+            try:
+                kq = be.tao_scene_obs()
+                dong = [f"Đã tạo scene OBS cho máy này:\n{kq['file_scene']}",
+                        "Video Cam trỏ: " + (kq["video_cam_mix"] or
+                                              "(chưa có bản mix — script OBS "
+                                              "sẽ tự nạp bản đầu tiên)")]
+                dong += [f"{i}. {d}" for i, d in enumerate(kq["huong_dan"], 1)]
+            except Exception as ex:
+                dong = [f"LỖI tạo scene OBS: {ex}"]
 
             def _ve():
                 self._scene_obs_ket_qua.controls = [
                     ft.Text(d, size=14, color=MAU_CHU) for d in dong]
             self.ui(_ve)
-            return kq
-        self._chay_viec("tao-scene-obs", _viec)
+        threading.Thread(target=_viec, daemon=True).start()
 
     def _luu_che_do_phat(self, e):
         try:
@@ -1774,6 +1933,7 @@ class AppDesktop:
             self.lbl_trang_thai_model.value = "OmniVoice: đang nạp…"
         self.lbl_trang_thai_viec.value = (
             f"Đang chạy: {viec}…" if dang_chay else "Sẵn sàng")
+        self._nut_dung_toan_cuc.visible = bool(dang_chay)
         for nut in self._nut_hanh_dong:
             nut.disabled = dang_chay
 

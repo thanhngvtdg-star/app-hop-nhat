@@ -87,7 +87,7 @@ FILE_SCRIPT_OBS = os.path.join(THU_MUC_OBS, "obs-tron-app.py")
 # Tu dong: pool trung binh >= nguong nay (ban/giong) thi phat nguyen
 # ban — phai khop NGUONG_BAN_NGUYEN_BAN trong obs/obs-tron-app.py.
 NGUONG_BAN_NGUYEN_BAN = 30
-PHIEN_BAN = "1.7.4"
+PHIEN_BAN = "1.7.5"
 try:
     CONG = int(os.environ.get("APP_HOP_NHAT_CONG", "8765"))
     if not 1 <= CONG <= 65535:
@@ -798,6 +798,21 @@ def _giai_phong_whisper_sau_viec():
         pass
 
 
+def _kiem_tra_dung(viec="viec dang chay"):
+    if TIEN_TRINH.get("dung_theo_yeu_cau"):
+        raise _DungViec(f"Da dung {viec} theo yeu cau.")
+
+
+def _chuan_hoa_num_step(num_step):
+    try:
+        v = int(num_step)
+    except (TypeError, ValueError):
+        raise ValueError(f"num_step khong hop le: {num_step!r} (chon 16, 24 hoac 32).")
+    if not 8 <= v <= 64:
+        raise ValueError(f"num_step phai trong khoang 8-64 (nhan {v}).")
+    return v
+
+
 def _viec_chep_loi_that(duong_file, model_asr):
     dat_video_goc_moi(duong_file)
     _giai_phong_omnivoice_truoc_whisper()
@@ -809,11 +824,13 @@ def _viec_chep_loi_that(duong_file, model_asr):
         raise ValueError("File khong co tieng (audio rong) - kiem tra lai "
                          "file goc co luong tieng khong.")
     ma_tt = tao_tien_trinh("Chép lời theo đoạn", tong=tong, don_vi="giây")
+    def _tien_do_chep(giay):
+        cap_nhat_tien_trinh(ma_tt, da_xong=min(giay, tong))
+        _kiem_tra_dung("chep loi")
     try:
         doan_asr, info = chep_mod.chep_loi(
             audio, model_asr, ghi_log=ghi_log,
-            tien_do=lambda giay: cap_nhat_tien_trinh(
-                ma_tt, da_xong=min(giay, tong)))
+            tien_do=_tien_do_chep)
     except Exception:
         ket_thuc_tien_trinh(ma_tt, ok=False)
         raise
@@ -853,11 +870,13 @@ def _viec_chep_loi_mau_that(ten_file, model_asr):
     tong_mau = len(audio) / 16000.0
     ma_tt = tao_tien_trinh("Chép lời mẫu clone theo đoạn",
                            tong=tong_mau, don_vi="giây")
+    def _tien_do_mau(giay):
+        cap_nhat_tien_trinh(ma_tt, da_xong=min(giay, tong_mau))
+        _kiem_tra_dung("chep loi mau")
     try:
         doan_asr, info = chep_mod.chep_loi(
             audio, model_asr, ghi_log=ghi_log,
-            tien_do=lambda giay: cap_nhat_tien_trinh(
-                ma_tt, da_xong=min(giay, tong_mau)))
+            tien_do=_tien_do_mau)
     except Exception:
         ket_thuc_tien_trinh(ma_tt, ok=False)
         raise
@@ -1076,6 +1095,7 @@ def _tao_giong_that(so_luong, instruct, bat_dau, ma_tt):
     import soundfile as sf
     moi = []
     for i in range(so_luong):
+        _kiem_tra_dung("tao giong")
         kwargs = {"instruct": instruct} if instruct else {}
         audio = nap_model().generate(text=CAU_MAU, language="vi",
                                num_step=32, **kwargs)
@@ -1142,7 +1162,8 @@ def ghep_video(file_goc, duong_audio):
 
 
 def _doc_va_ghep(ref_wav, ref_text, giu_nen, ten_nen="omnivoice",
-                 diem=None, snapshot=None):
+                 diem=None, snapshot=None, num_step=32):
+    num_step = _chuan_hoa_num_step(num_step)
     import soundfile as sf
     if snapshot is not None:
         cum, tong, file_goc = snapshot
@@ -1169,21 +1190,22 @@ def _doc_va_ghep(ref_wav, ref_text, giu_nen, ten_nen="omnivoice",
     try:
         return _doc_va_ghep_that(ref_wav, ref_text, giu_nen, ten_nen,
                                  diem, cum, tong, file_goc, thu_muc_tts,
-                                 ma_tt)
+                                 ma_tt, num_step=num_step)
     except Exception:
         ket_thuc_tien_trinh(ma_tt, ok=False)
         raise
 
 
 def _doc_va_ghep_that(ref_wav, ref_text, giu_nen, ten_nen, diem, cum,
-                      tong, file_goc, thu_muc_tts, ma_tt):
+                      tong, file_goc, thu_muc_tts, ma_tt, num_step=32):
     import soundfile as sf
     model = nap_model()
     for i, d in enumerate(cum, 1):
+        _kiem_tra_dung("doc giong OmniVoice")
         muc_tieu = round(d["end"] - d["start"], 3)
         text = doc_mod.chuan_hoa_text(d["text"])
         audio = model.generate(
-            text=text, language="vi", duration=muc_tieu, num_step=32,
+            text=text, language="vi", duration=muc_tieu, num_step=num_step,
             postprocess_output=False, pad_duration=0.0, fade_duration=0.02,
             ref_audio=ref_wav, ref_text=ref_text)
         mang = audio[0] if isinstance(audio, (list, tuple)) else audio
@@ -1242,7 +1264,8 @@ def _ghep_va_luu_giong_nen(cum, tong, thu_muc_tts, giu_nen, file_goc,
             "giong_nen": ten_giong_nen, "bao_cao": bao_cao}
 
 
-def viec_doc_giong_co_san(ten_giong, giu_nen, snapshot=None):
+def viec_doc_giong_co_san(ten_giong, giu_nen, snapshot=None, num_step=32):
+    num_step = _chuan_hoa_num_step(num_step)
     ref_wav = os.path.join(THU_MUC_GIONG, ten_an_toan(ten_giong))
     if not os.path.exists(ref_wav):
         raise ValueError(f"Khong thay giong {ten_giong}")
@@ -1257,18 +1280,19 @@ def viec_doc_giong_co_san(ten_giong, giu_nen, snapshot=None):
             diem = json.load(f).get("diem")
     except Exception:
         pass
-    ghi_log(f"Doc bang giong {ten_giong}"
+    ghi_log(f"Doc bang giong {ten_giong} (num_step={num_step})"
             + (f" (diem tu dong {diem}/10)" if diem is not None else "")
             + " (khoa 1 giong cho moi doan)")
     return _doc_va_ghep(ref_wav, ref_text, giu_nen,
                         ten_nen=os.path.splitext(ten_giong)[0] + "-omnivoice",
-                        diem=diem, snapshot=snapshot)
+                        diem=diem, snapshot=snapshot, num_step=num_step)
 
 
-def viec_doc_nhieu_giong(ds_ten, giu_nen):
+def viec_doc_nhieu_giong(ds_ten, giu_nen, num_step=32):
     """Doc bang TAT CA giong mau con lai (da tick): moi giong thanh 1
     giong nen gan nhan omnivoice kem diem, vao pool phat. Giong loi
     ghi log + tiep tuc giong sau; loi het thi nem loi ghi test bug."""
+    num_step = _chuan_hoa_num_step(num_step)
     if not ds_ten:
         raise ValueError("Chua tick giong mau nao de doc.")
     if not isinstance(ds_ten, list) or not all(
@@ -1278,12 +1302,14 @@ def viec_doc_nhieu_giong(ds_ten, giu_nen):
         snapshot = ([dict(d) for d in DU_LIEU["cum"]],
                     DU_LIEU["tong_thoi_luong"], DU_LIEU["file_goc"])
     ket_qua, loi = [], []
-    ma_tt = tao_tien_trinh("Đọc nhiều giọng", tong=len(ds_ten), don_vi="giọng")
+    ma_tt = tao_tien_trinh(f"Đọc nhiều giọng (step {num_step})",
+                           tong=len(ds_ten), don_vi="giọng")
     for i, ten in enumerate(ds_ten, 1):
-        ghi_log(f"=== Doc giong {i}/{len(ds_ten)}: {ten} ===")
+        _kiem_tra_dung("doc nhieu giong")
+        ghi_log(f"=== Doc giong {i}/{len(ds_ten)}: {ten} (num_step={num_step}) ===")
         try:
             ket_qua.append(viec_doc_giong_co_san(
-                ten, giu_nen, snapshot=snapshot))
+                ten, giu_nen, snapshot=snapshot, num_step=num_step))
         except _DungViec:
             ket_thuc_tien_trinh(ma_tt, ok=False)
             raise
@@ -1300,7 +1326,8 @@ def viec_doc_nhieu_giong(ds_ten, giu_nen):
     return {"da_doc": ket_qua, "loi": loi}
 
 
-def viec_doc_clone(ten_file_mau, loi_mau, giu_nen):
+def viec_doc_clone(ten_file_mau, loi_mau, giu_nen, num_step=32):
+    num_step = _chuan_hoa_num_step(num_step)
     goc_mau = os.path.join(LAM_VIEC, ten_an_toan(ten_file_mau))
     if not os.path.exists(goc_mau):
         raise ValueError(f"Khong thay file mau {ten_file_mau}")
@@ -1314,9 +1341,9 @@ def viec_doc_clone(ten_file_mau, loi_mau, giu_nen):
     if ket.returncode != 0:
         raise RuntimeError("ffmpeg chuan hoa mau clone loi: "
                            + (ket.stderr or "").strip()[-500:])
-    ghi_log(f"Clone giong tu {ten_file_mau} (khoa 1 giong cho moi doan)")
+    ghi_log(f"Clone giong tu {ten_file_mau} (num_step={num_step}, khoa 1 giong cho moi doan)")
     return _doc_va_ghep(ref_wav, loi_mau.strip(), giu_nen,
-                        ten_nen="clone-omnivoice")
+                        ten_nen="clone-omnivoice", num_step=num_step)
 
 
 
@@ -1759,23 +1786,30 @@ def _luu_giong_openvoice_that(ten_files, da_luu, ma_tt):
 
 
 def dung_viec_hien_tai():
-    """Dung tien trinh con dang chay (ren OpenVoice/nhan ban) an toan:
-    giet tien trinh, file .tam do dang duoc don o lan ren sau."""
+    """Dung bat ky viec nao dang chay (OmniVoice, Whisper, OpenVoice, DSP):
+    dat co dung hop tac + terminate tien trinh con neu co."""
+    with KHOA:
+        dang_chay = bool(TRANG_THAI.get("dang_chay"))
+        ten_viec = TRANG_THAI.get("viec") or ""
     proc = TIEN_TRINH.get("proc")
-    if proc is None or proc.poll() is not None:
+    co_proc = proc is not None and proc.poll() is None
+    if not co_proc and not dang_chay:
         return {"da_dung": False}
     TIEN_TRINH["dung_theo_yeu_cau"] = True
-    proc.terminate()
-    try:
-        proc.wait(timeout=10)
-    except Exception:
+    if co_proc:
         try:
-            proc.kill()
+            proc.terminate()
+            proc.wait(timeout=10)
         except Exception:
-            pass
-    ghi_log("Da dung viec dang chay theo yeu cau (ban ren do dang "
-            "khong duoc luu, ren lai khi san sang).")
-    return {"da_dung": True}
+            try:
+                proc.kill()
+            except Exception:
+                pass
+        ghi_log(f"Da dung tien trinh '{ten_viec}' theo yeu cau.")
+    else:
+        ghi_log(f"Da bam Dung viec '{ten_viec}' — se dung ngay sau doan "
+                "dang xu ly (vai giay; cac giong da xong van duoc giu lai).")
+    return {"da_dung": True, "viec": ten_viec}
 
 
 # ---------------- nhan nguon giong (v1.2) ----------------
@@ -2133,6 +2167,7 @@ def viec_nhan_ban_tat_ca(so_ban=81):
     thanh_cong = 0
     ma_tt = tao_tien_trinh("Nhân bản tất cả giọng", tong=len(ds), don_vi="giọng")
     for i, g in enumerate(ds, 1):
+        _kiem_tra_dung("nhan ban tat ca")
         ghi_log(f"=== Nhan ban giong {i}/{len(ds)}: {g['ten']} ===")
         try:
             viec_nhan_ban(g["ten"], so_ban)
@@ -2742,6 +2777,229 @@ def cai_vao_obs(goc_app=None, bo_qua_kiem_tra_chay=False):
     except Exception:
         ket_thuc_tien_trinh(ma_tt, ok=False)
         raise
+
+
+def _tim_obs_exe():
+    """Tim duong dan obs64.exe tren Windows (mac dinh C:\\Program Files\\obs-studio\\...)."""
+    ung_vien = [
+        r"C:\Program Files\obs-studio\bin\64bit\obs64.exe",
+        os.path.join(os.environ.get("ProgramFiles", r"C:\Program Files"),
+                     "obs-studio", "bin", "64bit", "obs64.exe"),
+        os.path.join(os.environ.get("ProgramFiles(x86)", r"C:\Program Files (x86)"),
+                     "obs-studio", "bin", "64bit", "obs64.exe"),
+    ]
+    trung_which = shutil.which("obs64") or shutil.which("obs64.exe")
+    if trung_which:
+        ung_vien.append(trung_which)
+    for duong in ung_vien:
+        if duong and os.path.isfile(duong):
+            return duong
+    return None
+
+
+def mo_obs(tu_dong_cai_scene=True, goc_app=None):
+    """Cai/cap nhat scene neu OBS dang tat roi mo OBS Studio kem co
+    --collection "App Hop Nhat Chong Phat Lap" giong app OpenVoice cu."""
+    if os.name != "nt":
+        raise ValueError("Chi ho tro mo OBS tu app tren Windows.")
+    obs_exe = _tim_obs_exe()
+    if not obs_exe:
+        raise RuntimeError(
+            "Chua thay obs64.exe trong Program Files\\obs-studio\\bin\\64bit. "
+            "Hay cai OBS Studio truoc roi bam lai.")
+    ten_bo = "App Hop Nhat Chong Phat Lap"
+    if _obs_dang_chay():
+        ghi_log("OBS Studio dang mo san — OBS se bo qua co --collection khi "
+                "dang chay. Dong OBS roi bam lai de tu ap dung Scene, hoac "
+                f"chon tay trong OBS: Scene Collection -> '{ten_bo}'.")
+        return {
+            "da_mo": False,
+            "dang_chay": True,
+            "obs_exe": obs_exe,
+            "obs_collection_name": ten_bo,
+            "thong_bao": ("OBS Studio đang mở sẵn — đóng OBS rồi bấm lại "
+                          "để áp dụng Scene tự động, hoặc chọn tay Scene "
+                          f"Collection → '{ten_bo}' ngay trong OBS."),
+        }
+    kq_cai = None
+    if tu_dong_cai_scene:
+        kq_cai = cai_vao_obs(goc_app=goc_app, bo_qua_kiem_tra_chay=True)
+    subprocess.Popen(
+        [obs_exe, "--collection", ten_bo],
+        cwd=os.path.dirname(obs_exe),
+        close_fds=True)
+    ghi_log(f"Da mo OBS Studio va ap dung Scene Collection '{ten_bo}'.")
+    return {
+        "da_mo": True,
+        "dang_chay": False,
+        "obs_exe": obs_exe,
+        "obs_collection_name": ten_bo,
+        "cai_obs": kq_cai,
+        "thong_bao": (f"Đã cài & mở OBS Studio với bộ scene '{ten_bo}' "
+                      "(gắn sẵn script obs-tron-app.py)."),
+    }
+
+
+def dong_goi_chuyen_may(duong_zip=None, gom_giong_mau=True, gom_bien_tau=False):
+    """Dong goi cac file giong da ren xong + video-cam + bang doan thanh 1 file
+    .zip de chuyen sang may khac. Co the goi ngay trong luc dang ren giong ke
+    (bo qua file .tam va thu muc doan-tts dang ghi do)."""
+    os.makedirs(THU_MUC_DU_LIEU, exist_ok=True)
+    if not duong_zip:
+        moc = time.strftime("%Y%m%d-%H%M%S")
+        duong_zip = os.path.join(GOC_APP, f"goi-giong-da-ren-{moc}.zip")
+    duong_zip = os.path.abspath(duong_zip)
+    os.makedirs(os.path.dirname(duong_zip), exist_ok=True)
+    tam_zip = duong_zip + ".tam"
+    ds_tep = []  # (duong_that, arcname)
+
+    def _them_file(src, arc):
+        if not src or not os.path.isfile(src):
+            return
+        ten = os.path.basename(src).lower()
+        if ".tam" in ten:
+            return
+        ds_tep.append((src, arc.replace("\\", "/")))
+
+    def _them_thu_muc(thu_muc, arc_prefix, de_quy=False):
+        if not os.path.isdir(thu_muc):
+            return
+        for entry in sorted(os.scandir(thu_muc), key=lambda e: e.name):
+            if entry.is_file():
+                _them_file(entry.path, f"{arc_prefix}/{entry.name}")
+            elif de_quy and entry.is_dir() and not entry.name.startswith("_"):
+                _them_thu_muc(entry.path, f"{arc_prefix}/{entry.name}", de_quy=True)
+
+    # 1. Giong nen da ren trong du-lieu/giong/*.wav|*.json
+    so_giong_nen = 0
+    if os.path.isdir(THU_MUC_GIONG_NEN):
+        for entry in sorted(os.scandir(THU_MUC_GIONG_NEN), key=lambda e: e.name):
+            if entry.is_file() and entry.name.lower().endswith((".wav", ".json")):
+                _them_file(entry.path, f"du-lieu/giong/{entry.name}")
+                if entry.name.lower().endswith(".wav"):
+                    so_giong_nen += 1
+
+    # 2. Ban OpenVoice da ren
+    so_ov_ren = 0
+    if os.path.isdir(THU_MUC_REN_OV):
+        for entry in sorted(os.scandir(THU_MUC_REN_OV), key=lambda e: e.name):
+            if entry.is_file() and (entry.name.lower().endswith(".wav")
+                                    or entry.name == ".nguon-video.json"):
+                _them_file(entry.path, f"du-lieu/openvoice-ren/{entry.name}")
+                if entry.name.lower().endswith(".wav"):
+                    so_ov_ren += 1
+
+    # 3. Video cam + bang doan + ket qua ghep khop (bo qua doan-tts tam)
+    _them_file(FILE_VIDEO_CAM, "du-lieu/video-cam.mp4")
+    for ten in ("doan-da-chep.json", "doan.json", "doan.txt",
+                "audio-khop.wav", "video-khop.mp4"):
+        _them_file(os.path.join(LAM_VIEC, ten), f"du-lieu/video-goc/{ten}")
+    with KHOA:
+        fg = DU_LIEU.get("file_goc")
+    if fg and os.path.isfile(fg):
+        fg_norm = os.path.normcase(os.path.abspath(fg))
+        lam_norm = os.path.normcase(os.path.abspath(LAM_VIEC))
+        if os.path.commonpath([fg_norm, lam_norm]) == lam_norm:
+            _them_file(fg, f"du-lieu/video-goc/{os.path.basename(fg)}")
+
+    # 4. Kho giong mau dung chung (tuy chon)
+    if gom_giong_mau:
+        _them_thu_muc(THU_MUC_GIONG, "du-lieu/giong/giong-mau", de_quy=False)
+        _them_thu_muc(THU_MUC_MAU_OV, "du-lieu/mau-openvoice", de_quy=False)
+
+    # 5. Pool 81 ban bien tau (tuy chon vi nang)
+    if gom_bien_tau:
+        _them_thu_muc(THU_MUC_BIEN_TAU, "du-lieu/bien-tau", de_quy=True)
+        _them_file(FILE_STATE_TRON, "du-lieu/tron-mux-state.json")
+
+    if not ds_tep:
+        raise ValueError(
+            "Chua co du lieu nao da ren (giong nen / OpenVoice / video-cam) "
+            "de dong goi chuyen may.")
+
+    manifest = {
+        "phien_ban": PHIEN_BAN,
+        "ngay_dong_goi": time.strftime("%Y-%m-%d %H:%M:%S"),
+        "so_giong_nen": so_giong_nen,
+        "so_openvoice_ren": so_ov_ren,
+        "co_video_cam": os.path.isfile(FILE_VIDEO_CAM),
+        "gom_giong_mau": bool(gom_giong_mau),
+        "gom_bien_tau": bool(gom_bien_tau),
+        "so_file": len(ds_tep),
+    }
+    media_ext = (".wav", ".mp4", ".mov", ".mkv", ".mp3", ".m4a", ".aac", ".ogg", ".flac")
+    try:
+        with zipfile.ZipFile(tam_zip, "w", allowZip64=True) as z:
+            z.writestr(
+                "goi-thong-tin.json",
+                json.dumps(manifest, ensure_ascii=False, indent=2).encode("utf-8"),
+                compress_type=zipfile.ZIP_DEFLATED)
+            for src, arc in ds_tep:
+                kieu = (zipfile.ZIP_STORED
+                        if src.lower().endswith(media_ext)
+                        else zipfile.ZIP_DEFLATED)
+                z.write(src, arc, compress_type=kieu)
+        os.replace(tam_zip, duong_zip)
+    except BaseException:
+        _xoa_file_an_toan(tam_zip)
+        raise
+
+    mb = round(os.path.getsize(duong_zip) / 1048576.0, 1)
+    ghi_log(f"Da dong goi {len(ds_tep)} file ({so_giong_nen} giong nen, "
+            f"{so_ov_ren} ban OpenVoice, {mb} MB) -> {duong_zip}")
+    return {
+        "file_zip": duong_zip,
+        "ten_file": os.path.basename(duong_zip),
+        "dung_luong_mb": mb,
+        "so_file": len(ds_tep),
+        "so_giong_nen": so_giong_nen,
+        "so_openvoice_ren": so_ov_ren,
+        "co_video_cam": os.path.isfile(FILE_VIDEO_CAM),
+    }
+
+
+def nhap_goi_chuyen_may(duong_zip, don_cu=True):
+    """Nhap goi .zip da dong goi tu may khac vao du-lieu/ va nap lai ngay."""
+    if not duong_zip or not os.path.isfile(duong_zip):
+        raise ValueError(f"Khong thay file zip: {duong_zip}")
+    if not zipfile.is_zipfile(duong_zip):
+        raise ValueError("File chon khong phai file zip hop le.")
+    cho_phep = ("du-lieu/giong/", "du-lieu/openvoice-ren/", "du-lieu/video-goc/",
+                "du-lieu/mau-openvoice/", "du-lieu/bien-tau/")
+    tep_don = ("du-lieu/video-cam.mp4", "du-lieu/tron-mux-state.json")
+    hop_le = []
+    with zipfile.ZipFile(duong_zip, "r") as z:
+        for info in z.infolist():
+            if info.is_dir():
+                continue
+            # Chan symlink / zip traversal
+            if (info.external_attr >> 16) & 0o170000 == 0o120000:
+                continue
+            ten = info.filename.replace("\\", "/").lstrip("/")
+            if ".." in ten.split("/"):
+                continue
+            if ten in tep_don or any(ten.startswith(p) for p in cho_phep):
+                hop_le.append((info, ten))
+        if not hop_le:
+            raise ValueError(
+                "Goi zip khong chua thu muc du-lieu/ hop le cua App Hop Nhat.")
+        if don_cu:
+            don_du_lieu_video_cu(giu_file=None, xoa_ca_da_chep=True)
+        goc_real = os.path.dirname(os.path.realpath(THU_MUC_DU_LIEU))
+        da_nhap = 0
+        for info, ten in hop_le:
+            dich = os.path.realpath(os.path.join(goc_real, ten))
+            if os.path.commonpath([dich, goc_real]) != goc_real:
+                continue
+            os.makedirs(os.path.dirname(dich), exist_ok=True)
+            tam = dich + ".tam-nhap"
+            with z.open(info, "r") as src, open(tam, "wb") as out:
+                shutil.copyfileobj(src, out, 1024 * 1024)
+            os.replace(tam, dich)
+            da_nhap += 1
+    khoi_phuc_du_lieu()
+    ghi_log(f"Da nhap xong goi tu may khac ({da_nhap} file) tu {os.path.basename(duong_zip)}.")
+    return {"so_file": da_nhap, "giong_nen": danh_sach_giong_nen()}
 
 def trang_thai_live(bien_tau=None, state=None):
     """Doc state chong lap du-lieu/tron-mux-state.json (script OBS ghi)
@@ -3744,7 +4002,8 @@ class XuLy(BaseHTTPRequestHandler):
             du_lieu = self._doc_json()
             if duong in ("/api/don-video-da-dung", "/api/don-video-cu",
                          "/api/chon-video", "/api/xoa-da-ren",
-                         "/api/xoa-giong-nen", "/api/cai-vao-obs",
+                         "/api/xoa-giong-nen", "/api/nhap-goi-chuyen-may",
+                         "/api/cai-vao-obs",
                          "/api/tao-scene-obs", "/api/xoa-giong-mau",
                          "/api/luu-doan") and self._dang_ban():
                 self._json({"ok": False,
@@ -3773,6 +4032,19 @@ class XuLy(BaseHTTPRequestHandler):
                 return
             if duong == "/api/cai-vao-obs":
                 self._json(dict({"ok": True}, **cai_vao_obs()))
+                return
+            if duong == "/api/mo-obs":
+                self._json(dict({"ok": True}, **mo_obs(
+                    tu_dong_cai_scene=bool(du_lieu.get("tu_dong_cai_scene", True)))))
+                return
+            if duong == "/api/dong-goi-chuyen-may":
+                self._json(dict({"ok": True}, **dong_goi_chuyen_may(
+                    gom_giong_mau=bool(du_lieu.get("gom_giong_mau", True)),
+                    gom_bien_tau=bool(du_lieu.get("gom_bien_tau", False)))))
+                return
+            if duong == "/api/nhap-goi-chuyen-may":
+                duong_zip = str(du_lieu.get("file_zip") or "")
+                self._json(dict({"ok": True}, **nhap_goi_chuyen_may(duong_zip)))
                 return
             if duong == "/api/tao-scene-obs":
                 self._json(dict({"ok": True}, **tao_scene_obs()))
@@ -3902,14 +4174,16 @@ class XuLy(BaseHTTPRequestHandler):
                         DU_LIEU["cum"] = cum_moi
                     luu_du_lieu()
                 giu_nen = bool(du_lieu.get("giu_nen"))
+                num_step = _chuan_hoa_num_step(du_lieu.get("num_step", 32))
                 if duong == "/api/doc-giong-co-san":
                     if not isinstance(du_lieu.get("ten_giong"), str):
                         raise ValueError("Thieu ten giong.")
                     ten_giong = du_lieu["ten_giong"]
                     ok = chay_viec("doc",
                                    lambda ten_giong=ten_giong,
-                                   giu_nen=giu_nen:
-                                   viec_doc_giong_co_san(ten_giong, giu_nen))
+                                   giu_nen=giu_nen, num_step=num_step:
+                                   viec_doc_giong_co_san(ten_giong, giu_nen,
+                                                         num_step=num_step))
                 elif duong == "/api/doc-nhieu-giong":
                     ds_giong = du_lieu.get("ds_giong") or []
                     if not isinstance(ds_giong, list) or not all(
@@ -3917,8 +4191,9 @@ class XuLy(BaseHTTPRequestHandler):
                         raise ValueError("Danh sach giong khong hop le.")
                     ok = chay_viec("doc-nhieu-giong",
                                    lambda ds_giong=ds_giong,
-                                   giu_nen=giu_nen:
-                                   viec_doc_nhieu_giong(ds_giong, giu_nen))
+                                   giu_nen=giu_nen, num_step=num_step:
+                                   viec_doc_nhieu_giong(ds_giong, giu_nen,
+                                                        num_step=num_step))
                 else:
                     if not isinstance(du_lieu.get("ten_file_mau"), str):
                         raise ValueError("Thieu ten file mau clone.")
@@ -3928,8 +4203,9 @@ class XuLy(BaseHTTPRequestHandler):
                         raise ValueError("Thieu loi thoai file mau.")
                     ok = chay_viec("doc",
                                    lambda ten_mau=ten_mau, loi_mau=loi_mau,
-                                   giu_nen=giu_nen:
-                                   viec_doc_clone(ten_mau, loi_mau, giu_nen))
+                                   giu_nen=giu_nen, num_step=num_step:
+                                   viec_doc_clone(ten_mau, loi_mau, giu_nen,
+                                                  num_step=num_step))
             else:
                 self._json({"ok": False, "loi": "khong co duong nay"}, 404)
                 return

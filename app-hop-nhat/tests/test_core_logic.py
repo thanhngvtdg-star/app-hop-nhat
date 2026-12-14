@@ -211,6 +211,115 @@ class TestCoreLogic(unittest.TestCase):
                             collisions.append((cls.name, t.attr, node.lineno, methods[t.attr]))
         self.assertEqual(collisions, [], f"Attribute/method collisions: {collisions}")
 
+    def test_num_step_and_cooperative_stop(self):
+        be = _load("giao_dien_stop_t", "app/giao-dien.py")
+        self.assertEqual(be._chuan_hoa_num_step("16"), 16)
+        self.assertEqual(be._chuan_hoa_num_step(24), 24)
+        self.assertEqual(be._chuan_hoa_num_step(32), 32)
+        with self.assertRaises(ValueError):
+            be._chuan_hoa_num_step(200)
+        with be.KHOA:
+            be.TRANG_THAI["dang_chay"] = True
+            be.TRANG_THAI["viec"] = "doc-nhieu-giong"
+        be.TIEN_TRINH["proc"] = None
+        be.TIEN_TRINH["dung_theo_yeu_cau"] = False
+        res = be.dung_viec_hien_tai()
+        self.assertTrue(res["da_dung"])
+        self.assertTrue(be.TIEN_TRINH["dung_theo_yeu_cau"])
+        with self.assertRaises(be._DungViec):
+            be._kiem_tra_dung("doc giong")
+
+    def test_export_and_import_transfer_zip(self):
+        import zipfile
+        with tempfile.TemporaryDirectory() as src_root, \
+                tempfile.TemporaryDirectory() as dst_root:
+            be = _load("giao_dien_zip_t", "app/giao-dien.py")
+
+            def _point_root(root):
+                be.GOC_APP = root
+                be.THU_MUC_DU_LIEU = os.path.join(root, "du-lieu")
+                be.LAM_VIEC = os.path.join(be.THU_MUC_DU_LIEU, "video-goc")
+                be.THU_MUC_GIONG_NEN = os.path.join(be.THU_MUC_DU_LIEU, "giong")
+                be.THU_MUC_GIONG = os.path.join(be.THU_MUC_GIONG_NEN, "giong-mau")
+                be.THU_MUC_BIEN_TAU = os.path.join(be.THU_MUC_DU_LIEU, "bien-tau")
+                be.THU_MUC_MUX = os.path.join(be.THU_MUC_DU_LIEU, "da-mux")
+                be.THU_MUC_MAU_OV = os.path.join(be.THU_MUC_DU_LIEU, "mau-openvoice")
+                be.THU_MUC_REN_OV = os.path.join(be.THU_MUC_DU_LIEU, "openvoice-ren")
+                be.FILE_STATE_TRON = os.path.join(be.THU_MUC_DU_LIEU, "tron-mux-state.json")
+                be.FILE_VIDEO_CAM = os.path.join(be.THU_MUC_DU_LIEU, "video-cam.mp4")
+                be.FILE_LUU_DOAN = os.path.join(be.LAM_VIEC, "doan-da-chep.json")
+                for d in (be.LAM_VIEC, be.THU_MUC_GIONG, be.THU_MUC_BIEN_TAU,
+                          be.THU_MUC_MUX, be.THU_MUC_MAU_OV, be.THU_MUC_REN_OV):
+                    os.makedirs(d, exist_ok=True)
+
+            _point_root(src_root)
+            with open(os.path.join(be.THU_MUC_GIONG_NEN, "giong-01-omnivoice.wav"), "wb") as f:
+                f.write(b"VOICE1")
+            with open(os.path.join(be.THU_MUC_GIONG_NEN, "giong-01-omnivoice.json"), "w", encoding="utf-8") as f:
+                json.dump({"engine": "omnivoice"}, f)
+            with open(os.path.join(be.THU_MUC_REN_OV, "openvoice-m1.wav"), "wb") as f:
+                f.write(b"OV1")
+            with open(be.FILE_VIDEO_CAM, "wb") as f:
+                f.write(b"VIDCAM")
+            with open(os.path.join(be.THU_MUC_GIONG, "giong-01.wav"), "wb") as f:
+                f.write(b"SAMPLE")
+            # Temporary doan-tts MUST be skipped
+            os.makedirs(os.path.join(be.LAM_VIEC, "doan-tts"), exist_ok=True)
+            with open(os.path.join(be.LAM_VIEC, "doan-tts", "doan-001.wav"), "wb") as f:
+                f.write(b"TMP_SEG")
+            with open(be.FILE_LUU_DOAN, "w", encoding="utf-8") as f:
+                json.dump({"file_goc": None, "tong_thoi_luong": 5.0,
+                           "cum": [{"start": 0.0, "end": 2.0, "text": "xin chao"}]}, f)
+
+            out_zip = os.path.join(src_root, "transfer.zip")
+            pkg = be.dong_goi_chuyen_may(out_zip, gom_giong_mau=True, gom_bien_tau=False)
+            self.assertEqual(pkg["so_giong_nen"], 1)
+            self.assertEqual(pkg["so_openvoice_ren"], 1)
+            self.assertTrue(pkg["co_video_cam"])
+            with zipfile.ZipFile(out_zip, "r") as z:
+                names = set(z.namelist())
+            self.assertIn("du-lieu/giong/giong-01-omnivoice.wav", names)
+            self.assertIn("du-lieu/openvoice-ren/openvoice-m1.wav", names)
+            self.assertIn("du-lieu/video-cam.mp4", names)
+            self.assertFalse(any("doan-tts" in n for n in names))
+
+            # Add an evil traversal entry and verify nhap_goi_chuyen_may ignores it
+            with zipfile.ZipFile(out_zip, "a") as z:
+                z.writestr("../evil.txt", "bad")
+
+            _point_root(dst_root)
+            imp = be.nhap_goi_chuyen_may(out_zip)
+            self.assertGreaterEqual(imp["so_file"], 5)
+            self.assertTrue(os.path.isfile(os.path.join(dst_root, "du-lieu", "giong", "giong-01-omnivoice.wav")))
+            self.assertTrue(os.path.isfile(os.path.join(dst_root, "du-lieu", "video-cam.mp4")))
+            self.assertFalse(os.path.exists(os.path.join(os.path.dirname(dst_root), "evil.txt")))
+
+    def test_mo_obs_command_and_running_guard(self):
+        be = _load("giao_dien_obs_t", "app/giao-dien.py")
+        be._tim_obs_exe = lambda: r"C:\Program Files\obs-studio\bin\64bit\obs64.exe"
+        # Case 1: OBS already running -> do not spawn duplicate OBS
+        be._obs_dang_chay = lambda: True
+        res1 = be.mo_obs()
+        self.assertFalse(res1["da_mo"])
+        self.assertTrue(res1["dang_chay"])
+        # Case 2: OBS closed -> auto install scene + launch with --collection
+        be._obs_dang_chay = lambda: False
+        called = {}
+        be.cai_vao_obs = lambda goc_app=None, bo_qua_kiem_tra_chay=False: {"obs_scene_installed": "ok"}
+        orig_popen = be.subprocess.Popen
+        try:
+            def _fake_popen(cmd, **kw):
+                called["cmd"] = cmd
+                called["cwd"] = kw.get("cwd")
+                return object()
+            be.subprocess.Popen = _fake_popen
+            if os.name == "nt":
+                res2 = be.mo_obs()
+                self.assertTrue(res2["da_mo"])
+                self.assertEqual(called["cmd"][1:], ["--collection", "App Hop Nhat Chong Phat Lap"])
+        finally:
+            be.subprocess.Popen = orig_popen
+
 
 if __name__ == "__main__":
     unittest.main()

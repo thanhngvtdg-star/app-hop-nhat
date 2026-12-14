@@ -1,3 +1,20 @@
+app-hop-nhat-1.7.5 — 14/12/2026
+
+Thay doi v1.7.5 (nut Dung ngay + chon num_step + dong goi chuyen may + Mo OBS):
+- Nut "Dung ngay" toan cuc trong the Tien trinh + Tab 2: dung duoc ca khi
+  OmniVoice / Whisper / DSP / OpenVoice dang chay (khong chi subprocess), giu
+  nguyen cac giong da ren xong truoc do.
+- Nut chon num_step (16 nhanh ~2x / 24 can bang / 32 net nhat) o Tab 2
+  Buoc 2c cho doc nhieu giong + clone + Web API.
+- Chuc nang chuyen du lieu sang may khac o Tab 3: "Dong goi file da ren (.zip)"
+  (chay duoc ke ca trong luc dang ren tiep, gom giong nen, OpenVoice da ren,
+  video-cam, bang doan; tuy chon kem giong-mau / bien-tau) va "Nhap goi tu
+  may khac (.zip)".
+- Nut "Mo OBS (ap dung Scene ngay)" o Tab 4 giong app OpenVoice cu: tu cai
+  scene + obs-tron-app.py + Path64bit (neu OBS dang tat) roi mo obs64.exe
+  kem co --collection "App Hop Nhat Chong Phat Lap"; mo khoa cac nut khong
+  xung dot (Mo OBS, Dong goi, Don video da dung, Tai lai) ngay khi dang ren.
+
 app-hop-nhat-1.7.4 — 14/12/2026
 
 Thay doi v1.7.4 (sua loi crash 'Error running app' khi sua dong chep loi):
