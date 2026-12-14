@@ -14,7 +14,6 @@ name: Build App Hop Nhat (exe + setup)
 on:
   push:
     branches: [main]
-    tags: ["v*"]
     paths:
       - "app-hop-nhat/**"
       - "patch-flet-cli.py"
@@ -178,10 +177,12 @@ jobs:
           New-Item -ItemType Directory -Force "$dich/ffmpeg" | Out-Null
           Copy-Item "$($bin.FullName)/ffmpeg.exe" "$dich/ffmpeg/"
           Copy-Item "$($bin.FullName)/ffprobe.exe" "$dich/ffmpeg/"
-          & "$dich/ffmpeg/ffmpeg.exe" -version | Select-Object -First 1
+          $vFfmpeg = & "$dich/ffmpeg/ffmpeg.exe" -version
           if ($LASTEXITCODE -ne 0) { throw "ffmpeg kem app loi" }
-          & "$dich/ffmpeg/ffprobe.exe" -version | Select-Object -First 1
+          $vFfmpeg | Select-Object -First 1
+          $vFfprobe = & "$dich/ffmpeg/ffprobe.exe" -version
           if ($LASTEXITCODE -ne 0) { throw "ffprobe kem app loi" }
+          $vFfprobe | Select-Object -First 1
           $filters = & "$dich/ffmpeg/ffmpeg.exe" -hide_banner -filters
           if (-not ($filters -match "rubberband")) {
             throw "ffmpeg kem app thieu filter rubberband"
@@ -247,10 +248,12 @@ jobs:
             SHA256SUMS.txt
           if-no-files-found: error
 
-      - name: Tao GitHub Release (khi push tag v*)
-        if: startsWith(github.ref, 'refs/tags/v')
+      - name: Tao GitHub Release (tu dong tren main)
+        if: github.ref == 'refs/heads/main' && github.event_name == 'push'
         uses: softprops/action-gh-release@v2
         with:
+          tag_name: v${{ steps.version.outputs.version }}
+          name: App Hop Nhat v${{ steps.version.outputs.version }}
           generate_release_notes: true
           files: |
             ${{ env.setup }}
