@@ -190,6 +190,27 @@ class TestCoreLogic(unittest.TestCase):
         self.assertIn("(x @ x).sum().item() == 8.0", src)
         self.assertNotIn("(x @ x).sum().item() == 4.0", src)
 
+    def test_no_attr_method_collision_in_desktop_ui(self):
+        desktop_path = os.path.join(APP_ROOT, "app", "app-desktop.py")
+        with open(desktop_path, encoding="utf-8") as f:
+            tree = ast.parse(f.read(), filename=desktop_path)
+        collisions = []
+        for cls in [n for n in tree.body if isinstance(n, ast.ClassDef)]:
+            methods = {
+                n.name: n.lineno
+                for n in cls.body
+                if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))
+            }
+            for node in ast.walk(cls):
+                if isinstance(node, ast.Assign):
+                    for t in node.targets:
+                        if (isinstance(t, ast.Attribute)
+                                and isinstance(t.value, ast.Name)
+                                and t.value.id == "self"
+                                and t.attr in methods):
+                            collisions.append((cls.name, t.attr, node.lineno, methods[t.attr]))
+        self.assertEqual(collisions, [], f"Attribute/method collisions: {collisions}")
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -87,7 +87,7 @@ FILE_SCRIPT_OBS = os.path.join(THU_MUC_OBS, "obs-tron-app.py")
 # Tu dong: pool trung binh >= nguong nay (ban/giong) thi phat nguyen
 # ban — phai khop NGUONG_BAN_NGUYEN_BAN trong obs/obs-tron-app.py.
 NGUONG_BAN_NGUYEN_BAN = 30
-PHIEN_BAN = "1.7.3"
+PHIEN_BAN = "1.7.4"
 try:
     CONG = int(os.environ.get("APP_HOP_NHAT_CONG", "8765"))
     if not 1 <= CONG <= 65535:

@@ -39,7 +39,7 @@ import time
 import traceback
 import zipfile
 
-PHIEN_BAN_DESKTOP = "1.7.3"
+PHIEN_BAN_DESKTOP = "1.7.4"
 os.environ.setdefault("TORCH_COMPILE_DISABLE", "1")
 os.environ.setdefault("USE_HUB_KERNELS", "NO")
 
@@ -243,7 +243,7 @@ class AppDesktop:
         self._nut_hanh_dong = []      # nút khóa khi đang có việc chạy
         self._log_da_hien = 0         # số dòng log đã đưa lên giao diện
         self._dang_chay_truoc = False
-        self._hen_luu_doan = None
+        self._timer_luu_doan = None
         self._file_goc_da_chon = None  # đường dẫn trong du-lieu/video-goc
         self._file_mau_clone = None
         self._o_doan = []             # TextField từng đoạn
@@ -761,11 +761,11 @@ class AppDesktop:
                 "Bảng đoạn tự lưu, tắt/mở lại app không mất.")
 
     def _hen_luu_doan(self):
-        if self._hen_luu_doan is not None:
-            self._hen_luu_doan.cancel()
-        self._hen_luu_doan = threading.Timer(0.8, self._luu_doan)
-        self._hen_luu_doan.daemon = True
-        self._hen_luu_doan.start()
+        if self._timer_luu_doan is not None:
+            self._timer_luu_doan.cancel()
+        self._timer_luu_doan = threading.Timer(0.8, self._luu_doan)
+        self._timer_luu_doan.daemon = True
+        self._timer_luu_doan.start()
 
     def _luu_doan(self):
         with be.KHOA:

@@ -1,3 +1,15 @@
+app-hop-nhat-1.7.4 — 14/12/2026
+
+Thay doi v1.7.4 (sua loi crash 'Error running app' khi sua dong chep loi):
+- AppDesktop (app-desktop.py): sua loi thuoc tinh self._hen_luu_doan = None
+  trong __init__ de trung ten phuong thuc def _hen_luu_doan(self), khien
+  moi lan go sua text trong bang doan bi TypeError ('NoneType' is not
+  callable) va vang 'Error running app' -> doi thuoc tinh timer thanh
+  self._timer_luu_doan.
+- Test tu dong (tests/test_core_logic.py): them test AST kiem tra khong
+  con thuoc tinh self.* trung ten method nao trong AppDesktop va mo phong
+  goi on_change sua dong chep loi.
+
 app-hop-nhat-1.7.3 — 14/12/2026
 
 Thay doi v1.7.3 (sua loi khung xam/trang phan duoi UI + khoi dong cham):
