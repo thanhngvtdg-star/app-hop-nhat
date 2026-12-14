@@ -1,0 +1,127 @@
+name: Build OpenVoice exe + installer
+
+# Build app Thanh.ngvt OpenVoice v1.3.18 (Flet) tren Windows, roi dong
+# goi thanh bo cai dat bang Inno Setup (tieng Viet).
+# Chay khi push len main hoac bam Run workflow bang tay.
+# KHONG build worker exe: worker chay bang Python 3.10 trong may (can
+# torch CUDA) — file exe dong bang PyInstaller khong co torch nen khong
+# chay duoc OpenVoice. Panel tu tim py -3.10 de chay worker .py.
+# Chu y: may ao Linux KHONG build duoc exe Windows (Wine bi chan) nen
+# build nay chi chay tren runner windows-latest.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+env:
+  PYTHONUTF8: "1"
+  APP_VERSION: "1.3.18"
+
+jobs:
+  build:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: openvoice
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python 3.10
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+
+      - name: Install build deps
+        # Chu y: `pip install flet` KHONG kem CLI — flet-cli va
+        # flet-desktop la 2 goi rieng (chi co o extra "cli"/"desktop"
+        # /"all"). `flet pack` tu cai chung khi chay, nhung buoc patch
+        # o duoi can flet_cli TRUOC khi pack, nen cai tuong minh o day.
+        # `flet pack` BAN THAN cung can PyInstaller (no dong goi app
+        # bang PyInstaller) — run #1 do vi thieu goi nay, du khong
+        # build worker exe. KHONG bo pyinstaller khoi dong nay.
+        run: |
+          python -m pip install --upgrade pip
+          pip install pyinstaller flet==1.1.2 flet-cli==1.1.2 flet-desktop==1.1.2
+
+      # TAM THOI: flet-cli 1.1.2 loi o win_utils.py dong 149 —
+      # open(exe_path, "ab", encoding="utf-8") -> ValueError vi mo
+      # binary khong nhan encoding. Loi chay MOI LAN flet pack tren
+      # Windows (ham update_flet_view_version_info goi vo dieu kien),
+      # khong phai do code app. File patch-flet-cli.py o goc repo.
+      # PHAI chay bang `run: python ...` (cung Python voi buoc pip
+      # install) — `shell: python` dung Python khac, khong co flet_cli.
+      # Bo buoc nay + file patch khi len flet moi da sua loi.
+      - name: Patch flet-cli Windows overlay bug
+        run: python ../patch-flet-cli.py
+
+      - name: Write worker-version.txt
+        shell: pwsh
+        run: |
+          Set-Content -Path worker-version.txt -Value $env:APP_VERSION -NoNewline
+          Get-Content worker-version.txt
+
+      - name: Build Thanh.ngvt OpenVoice exe (Flet)
+        # --icon: icon exe lam tu anh dai dien (thanh-ngvt.ico, nen vang).
+        # --add-data "assets:assets": dong goi thu muc assets (anh dai
+        # dien o dau trang) vao exe — flet pack 1.1.2 KHONG co co --assets.
+        run: flet pack bang-dieu-khien-openvoice.py --name "Thanh.ngvt-OpenVoice" --product-name "Thanh.ngvt OpenVoice" --product-version ${{ env.APP_VERSION }} --file-version ${{ env.APP_VERSION }}.0 --company-name "WinEcom" --copyright "Nguyễn Văn Thành — WinEcom" --file-description "Thanh.ngvt OpenVoice — Bảng điều khiển đổi giọng OpenVoice V2 cho TikTok Live" --icon thanh-ngvt.ico --add-data "assets:assets"
+
+      - name: Check exe exists
+        shell: pwsh
+        run: |
+          if (-not (Test-Path dist/Thanh.ngvt-OpenVoice.exe)) { throw "thieu Thanh.ngvt-OpenVoice exe" }
+          Copy-Item worker-doi-giong-openvoice.py dist/
+          Copy-Item worker-version.txt dist/
+          Copy-Item VERSION.txt dist/
+          Copy-Item HUONG-DAN-openvoice.txt dist/
+          Copy-Item obs-doi-video-mux-khi-het-video.py dist/
+          Copy-Item mux-giong-vao-video.py dist/
+          Copy-Item HUONG-DAN-mux.md dist/
+          Copy-Item "TikTok Chong Phat Lap + Doi Giong (Mux).json" dist/
+          Copy-Item chong-phat-lap.shader dist/
+          Copy-Item overlay.html dist/
+          Copy-Item grain.html dist/
+          Copy-Item interstitial.html dist/
+          Copy-Item bang-dieu-khien.html dist/
+          Get-ChildItem dist/ | Select-Object Name, Length
+
+      - name: Install Inno Setup
+        shell: pwsh
+        run: |
+          choco install innosetup -y
+          $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { throw "khong thay ISCC sau khi cai Inno Setup" }
+
+      - name: Compile installer
+        shell: pwsh
+        run: |
+          & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" setup-openvoice.iss
+          if (-not (Test-Path Output/Thanh.ngvt-OpenVoice-Setup-v${{ env.APP_VERSION }}.exe)) { throw "khong thay file cai dat" }
+          Get-ChildItem Output/ | Select-Object Name, Length
+
+      - name: Upload installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: Thanh.ngvt-OpenVoice-Setup-v${{ env.APP_VERSION }}
+          path: openvoice/Output/Thanh.ngvt-OpenVoice-Setup-v${{ env.APP_VERSION }}.exe
+          retention-days: 7
+
+      - name: Upload standalone exes
+        uses: actions/upload-artifact@v4
+        with:
+          name: openvoice-exes-v${{ env.APP_VERSION }}
+          retention-days: 7
+          path: |
+            openvoice/dist/Thanh.ngvt-OpenVoice.exe
+            openvoice/dist/worker-doi-giong-openvoice.py
+            openvoice/dist/worker-version.txt
+            openvoice/dist/VERSION.txt
+            openvoice/dist/HUONG-DAN-openvoice.txt
+            openvoice/dist/obs-doi-video-mux-khi-het-video.py
+            openvoice/dist/mux-giong-vao-video.py
+            openvoice/dist/HUONG-DAN-mux.md
+            openvoice/dist/TikTok Chong Phat Lap + Doi Giong (Mux).json
+            openvoice/dist/chong-phat-lap.shader
+            openvoice/dist/overlay.html
+            openvoice/dist/grain.html
+            openvoice/dist/interstitial.html

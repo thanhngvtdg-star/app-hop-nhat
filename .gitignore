@@ -1,0 +1,32 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+*.egg-info/
+.venv/
+venv/
+
+# Build & packaging outputs
+build/
+dist/
+build-dist/
+Output/
+*.zip
+App-Hop-Nhat-Setup-*.exe
+openvoice/Thanh.ngvt-OpenVoice-Setup-*.exe
+openvoice/worker-version.txt
+SHA256SUMS.txt
+
+# App runtime data & test logs
+app-hop-nhat/du-lieu/
+app-hop-nhat/ffmpeg/
+app-hop-nhat/python-nhung/
+app-hop-nhat/test bug/loi-*.txt
+app-hop-nhat/test-bug.zip
+
+# IDE & OS
+.vscode/
+.idea/
+Thumbs.db
+Desktop.ini

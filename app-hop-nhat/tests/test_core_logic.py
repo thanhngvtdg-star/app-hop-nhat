@@ -1,0 +1,169 @@
+# -*- coding: utf-8 -*-
+"""Bo test logic cot loi cho app-hop-nhat (chay trong CI truoc khi build exe)."""
+import importlib.util
+import json
+import os
+import py_compile
+import tempfile
+import unittest
+import wave
+
+import numpy as np
+
+APP_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
+def _load(ten, rel_path):
+    duong = os.path.join(APP_ROOT, rel_path)
+    spec = importlib.util.spec_from_file_location(ten, duong)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+class TestCoreLogic(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.doc_mod = _load("doc_omnivoice_t", "app/doc-omnivoice.py")
+        cls.chep_mod = _load("chep_loi_t", "app/chep-loi.py")
+        cls.ghep_mod = _load("ghep_khop_t", "app/ghep-khop.py")
+        cls.mo_mod = _load("mo_app_t", "mo-app.py")
+
+    def test_all_python_files_compile(self):
+        checked = 0
+        for root, dirs, files in os.walk(APP_ROOT):
+            dirs[:] = [d for d in dirs if d not in (
+                "__pycache__", "du-lieu", "python-nhung", "ffmpeg", "build", "dist")]
+            for fn in files:
+                if fn.endswith(".py"):
+                    py_compile.compile(os.path.join(root, fn), doraise=True)
+                    checked += 1
+        self.assertGreaterEqual(checked, 9)
+
+    def test_chuan_hoa_text_vietnamese(self):
+        f = self.doc_mod.chuan_hoa_text
+        self.assertIn("một phẩy năm phần trăm", f("Giảm 1,5% hôm nay"))
+        self.assertIn("một trăm bốn mươi chín nghìn", f("Giá chỉ 149kđ"))
+        self.assertIn("hai phẩy năm nghìn", f("Chỉ 2k5 thôi"))
+        self.assertIn("ba đến bốn", f("Cho bé 3-4 tuổi"))
+        self.assertIn("MK7", f("Vitamin MK7 và D3"))
+        # Large numeric ID must not crash or overflow
+        lon = self.doc_mod.so_thanh_chu(1234567890123)
+        self.assertTrue(lon.startswith("một hai ba"))
+
+    def test_chia_cum_bounds_and_order(self):
+        doan = [
+            {"start": -1.0, "end": 1.0, "text": "invalid neg"},
+            {"start": 2.0, "end": 1.5, "text": "invalid order"},
+            {"start": 0.0, "end": 0.8, "text": "Xin chào"},
+            {"start": 1.0, "end": 2.5, "text": "các mẹ"},
+            {"start": 4.0, "end": 6.0, "text": ""},
+            {"start": 5.0, "end": 7.5, "text": "hôm nay"},
+        ]
+        cum = self.chep_mod.chia_cum(doan)
+        self.assertEqual(len(cum), 2)
+        self.assertEqual(cum[0]["text"], "Xin chào các mẹ")
+        self.assertAlmostEqual(cum[0]["start"], 0.0)
+        self.assertAlmostEqual(cum[0]["end"], 2.5)
+        self.assertEqual(cum[1]["text"], "hôm nay")
+
+    def test_ghep_khop_align_and_missing_segment(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tts = os.path.join(tmp, "doan-tts")
+            os.makedirs(tts)
+            sr = 24000
+            samples = np.sin(np.linspace(0, 50, sr)).astype(np.float32) * 0.5
+            p1 = os.path.join(tts, "doan-001.wav")
+            pcm = (samples * 32767).astype(np.int16)
+            with wave.open(p1, "wb") as w:
+                w.setnchannels(1)
+                w.setsampwidth(2)
+                w.setframerate(sr)
+                w.writeframes(pcm.tobytes())
+            cum = [
+                {"start": 0.5, "end": 1.5, "text": "ok"},
+                {"start": 2.0, "end": 3.0, "text": "thieu"},
+                {"start": 3.0, "end": 2.5, "text": "loi moc"},
+            ]
+            audio, bao_cao = self.ghep_mod.ghep(cum, 4.0, tts)
+            self.assertEqual(len(audio), 4 * sr)
+            self.assertLessEqual(float(np.max(np.abs(audio))), 0.991)
+            self.assertNotIn("loi", bao_cao[0])
+            self.assertIn("thieu file", bao_cao[1]["loi"])
+            self.assertIn("loi", bao_cao[2])
+
+    def test_cuda_index_selection(self):
+        self.assertEqual(self.mo_mod._chon_index_cuda((6, 1))[0], "cu126")
+        self.assertEqual(self.mo_mod._chon_index_cuda((7, 5))[0], "cu128")
+        self.assertEqual(self.mo_mod._chon_index_cuda(None)[0], "cu128")
+
+    def test_new_video_clears_old_voices_preserves_samples(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            be = _load("giao_dien_t", "app/giao-dien.py")
+            # Redirect data dirs into isolated temp dir
+            be.THU_MUC_DU_LIEU = os.path.join(tmp, "du-lieu")
+            be.LAM_VIEC = os.path.join(be.THU_MUC_DU_LIEU, "video-goc")
+            be.THU_MUC_GIONG_NEN = os.path.join(be.THU_MUC_DU_LIEU, "giong")
+            be.THU_MUC_GIONG = os.path.join(be.THU_MUC_GIONG_NEN, "giong-mau")
+            be.THU_MUC_BIEN_TAU = os.path.join(be.THU_MUC_DU_LIEU, "bien-tau")
+            be.THU_MUC_MUX = os.path.join(be.THU_MUC_DU_LIEU, "da-mux")
+            be.THU_MUC_MAU_OV = os.path.join(be.THU_MUC_DU_LIEU, "mau-openvoice")
+            be.THU_MUC_REN_OV = os.path.join(be.THU_MUC_DU_LIEU, "openvoice-ren")
+            be.FILE_STATE_TRON = os.path.join(be.THU_MUC_DU_LIEU, "tron-mux-state.json")
+            be.FILE_VIDEO_CAM = os.path.join(be.THU_MUC_DU_LIEU, "video-cam.mp4")
+            be.FILE_LUU_DOAN = os.path.join(be.LAM_VIEC, "doan-da-chep.json")
+            be._co_luong_video = lambda _p: True
+
+            for d in (be.LAM_VIEC, be.THU_MUC_GIONG, be.THU_MUC_BIEN_TAU,
+                      be.THU_MUC_MUX, be.THU_MUC_MAU_OV, be.THU_MUC_REN_OV):
+                os.makedirs(d, exist_ok=True)
+
+            vid1 = os.path.join(be.LAM_VIEC, "video1.mp4")
+            vid2 = os.path.join(be.LAM_VIEC, "video2.mp4")
+            with open(vid1, "wb") as f:
+                f.write(b"VIDEO_ONE_DATA" * 100)
+            with open(vid2, "wb") as f:
+                f.write(b"VIDEO_TWO_DIFFERENT" * 120)
+
+            be.DU_LIEU.update({
+                "file_goc": vid1,
+                "file_sig": be._chu_ky_file(vid1),
+                "tong_thoi_luong": 10.0,
+                "cum": [{"start": 0.0, "end": 2.0, "text": "cu"}],
+            })
+            # Video-specific stale outputs from video1
+            old_voice = os.path.join(be.THU_MUC_GIONG_NEN, "giong-01-omnivoice.wav")
+            old_ren = os.path.join(be.THU_MUC_REN_OV, "openvoice-mau.wav")
+            old_bt_dir = os.path.join(be.THU_MUC_BIEN_TAU, "giong-01-omnivoice")
+            os.makedirs(old_bt_dir, exist_ok=True)
+            old_bt_file = os.path.join(old_bt_dir, "giong-01-omnivoice_ban1.wav")
+            old_mux = os.path.join(be.THU_MUC_MUX, "video-cam-mix-001.mp4")
+            # Shared voice sample banks that MUST survive video change
+            sample_omni = os.path.join(be.THU_MUC_GIONG, "giong-01.wav")
+            sample_ov = os.path.join(be.THU_MUC_MAU_OV, "mau1.wav")
+            for p in (old_voice, old_ren, old_bt_file, old_mux,
+                      be.FILE_STATE_TRON, sample_omni, sample_ov):
+                with open(p, "wb") as f:
+                    f.write(b"DATA")
+
+            res = be.dat_video_goc_moi(vid2)
+            self.assertTrue(res["da_doi_video"])
+            self.assertEqual(be.DU_LIEU["file_goc"], vid2)
+            self.assertEqual(be.DU_LIEU["cum"], [])
+            # Old video outputs MUST be deleted
+            self.assertFalse(os.path.exists(old_voice))
+            self.assertFalse(os.path.exists(old_ren))
+            self.assertFalse(os.path.exists(old_bt_dir))
+            self.assertFalse(os.path.exists(old_mux))
+            self.assertFalse(os.path.exists(be.FILE_STATE_TRON))
+            self.assertFalse(os.path.exists(vid1))
+            # Video2 synced to video-cam.mp4
+            with open(be.FILE_VIDEO_CAM, "rb") as f:
+                self.assertTrue(f.read().startswith(b"VIDEO_TWO_DIFFERENT"))
+            # Reusable voice banks MUST remain intact
+            self.assertTrue(os.path.exists(sample_omni))
+            self.assertTrue(os.path.exists(sample_ov))
+
+
+if __name__ == "__main__":
+    unittest.main()

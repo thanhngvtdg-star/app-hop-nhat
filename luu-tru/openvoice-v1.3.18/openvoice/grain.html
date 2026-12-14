@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<style>
+  /* Lop hat nhieu (film grain) cho OBS — chay on dinh, khong phu thuoc bo loc.
+     Dat trong Browser Source 1080x1920, de opacity mac dinh. */
+  html, body { width:1080px; height:1920px; margin:0; background:transparent; overflow:hidden; }
+  canvas { width:1080px; height:1920px; opacity:.06; image-rendering:pixelated; }
+</style>
+</head>
+<body>
+<canvas id="g" width="270" height="480"></canvas>
+<script>
+  const c = document.getElementById('g'), x = c.getContext('2d');
+  const W = 270, H = 480, img = x.createImageData(W, H), d = img.data;
+  function frame() {
+    for (let i = 0; i < d.length; i += 4) {
+      const v = (Math.random() * 255) | 0;   // hat xam trung tinh, khong am mau
+      d[i] = d[i+1] = d[i+2] = v; d[i+3] = 255;
+    }
+    x.putImageData(img, 0, 0);
+  }
+  frame();
+  setInterval(frame, 90);  // ~11 khung hinh/giay: du de tao hat dong
+</script>
+</body>
+</html>

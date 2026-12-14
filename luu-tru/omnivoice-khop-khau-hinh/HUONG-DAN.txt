@@ -1,0 +1,104 @@
+HUONG DAN THU NGHIEM OmniVoice KHOP KHAU HINH v0.1 (11/12/2026)
+================================================================
+
+Y tuong
+-------
+OmniVoice la TTS (chu -> giong), khong tu khop khau hinh. Pipeline nay
+ep no khop bang cach:
+  1. Chep loi file mau kem moc thoi gian tung cum (1,5-5,5 giay/cum).
+  2. OmniVoice doc tung cum voi duration ep dung do dai cum goc.
+  3. Ghep cac cum vao dung vi tri tren timeline goc, giu khoang lang.
+Ket qua khop khau hinh o muc cum/cau (lech ~0,1-0,2 giay), khong khop
+tung chuyen dong mieng nhu doi giong Seed-VC (giu nguyen nhip goc).
+Bu lai: giong moi hoan toan, muon bao nhieu giong khac nhau cung duoc
+(clone tu mau 3-10 giay hoac de model tu chon), sau do van chay tiep
+DSP 81 ban + tron nhu ban hybrid.
+
+Chay thu ngay (doan mau 56 giay da chep loi san)
+-------------------------------------------------
+- Giai nen goi, chay chay-thu-mau.bat (can GPU NVIDIA + mang de tai
+  model OmniVoice lan dau; PyTorch phai la ban CUDA - file .bat co
+  ghi lenh cai neu chua co).
+- Truoc khi chay: mo mau-56s\doan.txt doc lai va SUA cho ASR nghe sai
+  (ten san pham, so tien...). Ban chep loi mau bang Whisper small con
+  sai kha nhieu cho (vd "trai Siro-Kansio-Met-Mk7" thay vi "chai Siro
+  Calcio-Lipo Med MK7", "bọi nguoi" thay vi "moi nguoi") - khong sua
+  thi TTS se doc sai theo.
+- Xong: mau-56s\audio-khop.wav (24kHz, dung 56,31 giay nhu goc).
+  Mux vao video goc xem khop khau hinh + nghe chat giong.
+- Clone giong rieng thay vi giong tu dong:
+    python doc-omnivoice.py --thumuc mau-56s --ref-wav giong-mau.wav --ref-text "loi thoai cua file mau"
+  (file mau 3-10 giay, tieng Viet, sach tieng on; chi dung giong ma
+  Dat co quyen dung.)
+- Giu nhac/hieu ung o khoang lang:
+    python ghep-khop.py --thumuc mau-56s --giu-nen audio-goc.wav
+
+Chay tren file cua Dat (video 30 phut)
+---------------------------------------
+  python chep-loi.py video-goc.mp4          (buoc 1: chep loi + chia cum)
+  (mo doan.txt sua text)
+  python doc-omnivoice.py --ref-wav ...     (buoc 2: doc tung cum)
+  python ghep-khop.py --giu-nen audio-goc.wav  (buoc 3: ghep khop)
+- Model ASR mac dinh "small" cho nhanh; muon chep loi chuan hon dung
+  --model large-v3 (cham hon, can GPU/nhieu RAM hon).
+- So tien/gia trong text tu dong doi thanh chu truoc khi doc
+  (149.000d -> "mot tram bon muoi chin nghin dong", 50% -> "nam muoi
+  phan tram", 3-4 -> "ba den bon"). MK7/D3/K2 giu nguyen.
+- Doan nao TTS ra lech do dai > 0,12 giay thi buoc ghep tu keo lai
+  bang rubberband (giu cao do) va bao cao ro tung doan.
+
+Da test tren may Linux (test-pipeline.py): 20/20 PASS
+------------------------------------------------------
+- Chia cum tu ASR that cua file 56,31 giay: 12 doan -> 14 cum,
+  dai nhat 6,46 giay, khong chong nhau, phu kin loi thoai.
+- Chuan hoa so: 9/9 truong hop dung (gia tien, %, khoang so, thap phan).
+- Ghep identity (cat goc ra ghep lai): tong do dai dung tuyet doi
+  56,307 giay, vung loi khop goc RMS 0,0034.
+- Gia lap TTS lech +0,67 giay: phat hien va keo lai dung, tong van dung.
+- Giu nen: khoang lang co nhac goc, vung loi khong bi de.
+CHUA test: buoc doc OmniVoice that (may test khong co GPU) - can Dat
+chay chay-thu-mau.bat tren may co GPU roi bao: chat giong tieng Viet
+the nao, lech do dai tung doan bao nhieu, khop khau hinh chap nhan
+duoc khong.
+
+Gioi han that
+-------------
+- Khop o muc cum/cau, khong khop tung khau hinh nhu Seed-VC.
+- ASR sai thi TTS doc sai theo - phai sua doan.txt truoc khi doc.
+- Thiet ke giong (mo ta bang chu) chi hoc tieng Trung/Anh, tieng Viet
+  co the khong on dinh; clone giong on dinh hon.
+- Ban fine-tune tieng Viet cua OmniVoice mang giay phep phi thuong mai;
+  ban goc k2-fsa/OmniVoice la Apache-2.0 (dung thuong mai duoc).
+
+File trong goi
+--------------
+chep-loi.py        buoc 1: chep loi + chia cum (faster-whisper)
+doc-omnivoice.py   buoc 2: OmniVoice doc tung cum ep duration
+ghep-khop.py       buoc 3: ghep khop timeline (+ giu nen tuy chon)
+chay-thu-mau.bat   chay buoc 2+3 tren doan mau 56 giay
+mau-56s/doan.json  moc thoi gian 14 cum cua file mau that
+mau-56s/doan.txt   ban chep loi mau (SUA truoc khi chay)
+HUONG-DAN.txt      file nay
+VERSION.txt
+
+v0.2 - GIAO DIEN CHON GIONG (11/12/2026)
+---------------------------------------
+Chay giao-dien.bat, trinh duyet tu mo http://127.0.0.1:8765.
+  Buoc 1: chon video/audio goc -> Chep loi -> sua text tren bang.
+  Buoc 2: chon giong - tab "Giong co san": bam Tao 8 giong mau
+          (tick Uu tien giong nu), nghe tung giong, tick chon 1 giong
+          hay nhat. Giong da tao luu trong lam-viec/giong-mau/, lan sau
+          mo lai van con, dung cho video khac duoc.
+          Tab "Clone giong": tai file mau 3-10 giay + go dung loi thoai
+          cua mau (chi dung giong ma Dat co quyen dung).
+  Buoc 3: Doc bang giong da chon + ghep khop -> nghe thu audio,
+          xem video-khop.mp4 (da tu ghep tieng moi vao video goc,
+          hinh giu nguyen) ngay tren giao dien va tai ve. File goc
+          chi co tieng thi chi co audio-khop.wav.
+Toan bo doan dung chung 1 giong da chon/clone (sua loi v0.1 moi doan
+1 giong). Giu cua so cmd mo trong luc dung giao dien.
+
+
+[v0.4] Bang doan da chep + text da sua tu luu lai: tat cua so cmd,
+mo lai giao-dien.bat la bang doan cu hien lai, khong phai chep loi lai.
+Giong mau da tick chon cung duoc nho cho lan mo sau.

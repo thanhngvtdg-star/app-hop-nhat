@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html, body { width:1080px; height:1920px; overflow:hidden; font-family:Arial,Helvetica,sans-serif; }
+  body { display:flex; flex-direction:column; align-items:center; justify-content:center; color:#fff;
+         background:linear-gradient(135deg,#141428,#3a1c4d,#0f2a3a,#141428);
+         background-size:400% 400%; animation:bgmove 18s ease infinite; }
+  @keyframes bgmove { 0%,100%{background-position:0% 50%} 50%{background-position:100% 50%} }
+  h1 { font-size:96px; letter-spacing:6px; margin-bottom:30px; text-shadow:0 6px 30px rgba(0,0,0,.6); }
+  p  { font-size:52px; opacity:.9; margin-bottom:70px; }
+  #clock { font-size:120px; font-weight:bold; font-variant-numeric:tabular-nums;
+           background:rgba(0,0,0,.35); padding:20px 60px; border-radius:24px; }
+  #bar { width:640px; height:14px; border-radius:7px; background:rgba(255,255,255,.15);
+         margin-top:70px; overflow:hidden; }
+  #bar > div { height:100%; width:40%; border-radius:7px;
+               background:linear-gradient(90deg,#ff2d55,#ff9f0a,#ffe45e,#ff2d55);
+               background-size:200% 100%; animation:slide 2.2s linear infinite; }
+  @keyframes slide { from{background-position:200% 0} to{background-position:-200% 0} }
+</style>
+</head>
+<body>
+  <h1>TẠM NGHỈ</h1>
+  <p>Quay lại sau ít phút nhé ⏳</p>
+  <div id="clock">--:--:--</div>
+  <div id="bar"><div></div></div>
+<script>
+  function tick(){
+    const d=new Date(), p=n=>String(n).padStart(2,'0');
+    document.getElementById('clock').textContent=`${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
+  }
+  tick(); setInterval(tick,1000);
+</script>
+</body>
+</html>

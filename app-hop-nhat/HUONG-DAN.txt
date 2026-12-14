@@ -1,0 +1,277 @@
+APP HOP NHAT - CHONG PHAT LAP + DOI GIONG v1.7.1
+==============================================
+
+MO APP
+------
+Giao dien Thanh.ngvt (thanh.ngvt.dg) v1.7.0: header xanh ngoc
++ chip GPU/OmniVoice, the tien trinh % that + thoi gian con lai
+(ETA phut:giay) khi dang chay viec, nhat ky ky thuat thu gon o
+cuoi (bam Mo nhat ky ky thuat khi can xem; loi van tu ghi vao
+thu muc test bug). Tab 4 co nut Cai thang vao OBS (1 bam, dong
+OBS truoc) va Don video da dung ngay.
+Cai bang bo cai (khuyen dung): tai artifact tu GitHub Actions, chay
+App-Hop-Nhat-Setup-v<version>.exe, bam Cai (Next) la dung — app cai
+vao %LOCALAPPDATA%\App-Hop-Nhat (khong can quyen admin), co shortcut
+Desktop + Start Menu. Lan dau mo app tu cai thu vien + model (can
+mang, vai GB o trong, chi 1 lan) nhu ben duoi. Go cai dat chi xoa
+file app da cai, KHONG xoa du-lieu/ (giong, pool, state chong lap)
+va thu vien da cai trong python-nhung/ — cai lai ban moi la dung
+tiep du lieu cu.
+Ban zip portable (tai tu GitHub Actions): giai nen tron goi, bam dup
+App-Hop-Nhat.exe — mo thang CUA SO APP RIENG (Flet, tieng Viet co
+dau, nhu panel Thanh.ngvt cu), khong mo trinh duyet. Lan dau chay
+co cua so console di kem hien tien do cai thu vien vao Python nhung,
+xong tu mo cua so app. Ban exe kem san Python nhung 3.11 trong thu
+muc python-nhung/ va ffmpeg/ canh exe nen may KHONG can cai
+Python/ffmpeg truoc; dung giai nen thieu cac thu muc do. Lan dau
+chay exe tu cai thu vien + PyTorch CUDA vao Python nhung (tai vai
+GB, can mang va vai GB o trong, chi 1 lan) — torch/model khong dong
+san trong goi exe.
+Ban thu muc: chay python mo-app.py (mo cua so app desktop).
+Ban web du phong: bam dup mo-app.bat, trinh duyet tu mo
+http://127.0.0.1:8765. Du lieu du-lieu/ dung chung ca 2 giao dien.
+mo-app.bat bo qua pip khi thu vien da du (ep cai lai:
+mo-app.bat --ep-cai). Bam Dung ren/nhan ban la dung an toan, khong
+ghi file loi test bug. Cai thang vao OBS sao luu cau hinh cu thanh
+global.ini.bak / user.ini.bak canh file goc trong %APPDATA%\obs-studio.
+Giu cua so app/console mo trong luc dung.
+
+NAP MODEL (v1.5.4): mo app len la model OmniVoice tu nap truoc o
+luong nen (nhat ky bao "da san sang"), giao dien dung duoc ngay va
+cac lan tao/doc sau KHONG nap lai. Whisper cung nap 1 lan roi dung
+chung cho chep loi + cham diem giong; chi khi doi model Whisper
+moi nap lai (model cu duoc giai phong truoc).
+
+CHE DO PHAT + NHAN NGUON GIONG (v1.2)
+------------------------------------
+Script OBS NHAN RA ban nao la OpenVoice, ban nao la OmniVoice qua nhan
+nguon tung giong, de tu quyet tron hay khong:
+- Giong OmniVoice tao/clone trong app: tu gan nhan engine=omnivoice
+  (du-lieu/giong/<giong>.json), nhan ban xong copy thanh
+  du-lieu/bien-tau/<giong>/nguon.json -> OBS phat NGUYEN BAN, khong tron.
+- Giong OpenVoice tha tay vao du-lieu/giong/: gan nhan OpenVoice o tab
+  Nhan ban (truoc khi nhan ban) hoac gan bo sung o bang bien tau / tab
+  Phat live -> OBS TRON DOAN 60s trong pool cua giong do.
+- Giong chua gan nhan (chua-ro): OBS tam xu theo nguong pool nhu v1.1.
+  Nen gan nhan cho moi giong de script quyet dung.
+Pool lan ca 2 loai van chay dung: moi vong OBS chon giong it luot dung
+nhat truoc roi ap che do cua giong do; log OBS ghi ro giong + engine +
+che do moi vong. Gan nhan / doi che do co hieu luc vong ke tiep.
+- NGUYEN BAN: moi vong phat nguyen 1 ban bien tau chua phat, khong
+  tron doan. Dung cho OmniVoice + DSP: tao nhieu kieu giong, moi giong
+  nhan 81 ban -> pool cuc lon (VD 5 giong = 405 ban = 405 vong sach,
+  video 30 phut la 202,5 gio). Giong it luot phat nhat duoc chon truoc,
+  ban da phat khong phat lap cho toi khi het pool; het pool script OBS
+  canh bao trong log va bat dau chu ky moi (khong dung hinh).
+- TRON DOAN 60s: ghep doan just-in-time nhu ban cu. Chi cho duong
+  OpenVoice pool mau nho (can ghep doan de nhan to hop).
+- TU DONG (mac dinh): theo nhan tung giong nhu tren (chua-ro thi pool
+  trung binh tu 30 ban/giong tro len nguyen ban, it hon tron doan).
+  Chon thang NGUYEN BAN / TRON DOAN thi ghi de toan bo, bat ke nhan.
+Doi che do o tab Phat live: co hieu luc vong ke tiep, KHONG can dung
+OBS, khong can add lai script.
+
+DUONG DAN OBS (CHUAN HOA v1.6.1) + SCRIPT CHI ADD 1 LAN
+-------------------------------------------------------
+Moi duong dan OBS lay file deu suy tu THU MUC APP nay, khong con
+duong dan cung C:\OBS-AntiReplay cua panel cu. Bang duong dan
+(<goc app> = thu muc chua App-Hop-Nhat.exe / mo-app.bat):
+  Script OBS (add 1 lan)   <goc app>/obs/obs-tron-app.py
+  Scene dung cho may nay   <goc app>/du-lieu/scene-obs-may-nay.json
+                           (app sinh bang nut "Tao scene OBS cho may
+                           nay" o tab Phat live; KHONG import thang
+                           obs/scene-mau.json vi con duong dan cu)
+  Shader / overlay / grain <goc app>/obs/chong-phat-lap.shader,
+                           obs/overlay.html, obs/grain.html,
+                           obs/interstitial.html (scene sinh ra da
+                           tro san, khong gan tay)
+  Nguon Video Cam          ten dung "Video Cam", tro file mix
+                           <goc app>/du-lieu/da-mux/video-cam-mix-NNN.mp4
+                           (script tu doi ban moi vong, TAT Loop)
+  Video goc ghep tieng     <goc app>/du-lieu/video-cam.mp4
+  Pool tieng bien tau      <goc app>/du-lieu/bien-tau/<giong>/*.wav
+                           + nguon.json (nhan engine)
+  Ban phat dung 1 lan      <goc app>/du-lieu/da-mux/ (thu_muc_mux)
+  Che do phat              <goc app>/du-lieu/cau-hinh-phat.json
+  State chong lap          <goc app>/du-lieu/tron-mux-state.json
+  ffmpeg/ffprobe           <goc app>/ffmpeg/ (ban kem exe; khong co
+                           thi dung ban tren PATH he thong)
+  File loi test bug        <goc app>/test bug/
+Cach gan (lam 1 lan tren moi may/thu muc app):
+1. Tab Phat live bam "Tao scene OBS cho may nay".
+2. OBS: Scene Collection -> Import -> chon file
+   du-lieu/scene-obs-may-nay.json vua tao, roi chon bo scene do.
+3. OBS: Tools (Cong cu) -> Scripts -> + -> chon
+   <goc app>/obs/obs-tron-app.py. Chi add 1 lan: app cap nhat file
+   script tai cho cung duong dan thi OBS tu nap ban moi khi khoi dong
+   lai, hoac bam nut Reload trong hop Scripts de nap ngay — KHONG phai
+   add lai, cai dat script duoc giu nguyen.
+4. Nguon Video Cam: TAT Loop, Render Delay ve 0; xoa/an Audio Giong.
+Khi nap, script ghi log OBS ro cac duong dan dang dung (script,
+thu_muc_mux, video-cam.mp4, bien-tau, cau hinh, state, ffmpeg) de
+doi chieu. Neu thu_muc_mux luu trong settings OBS tro thu muc khong
+ton tai hoac khong phai du-lieu/da-mux cua app nay (vd con tro thu
+muc app cu sau khi chuyen may), script CANH BAO ro trong log + ghi
+file test bug, KHONG tu doi im lang.
+CHUYEN MAY / CHUYEN THU MUC APP: copy ca thu muc app, roi lam lai
+buoc 1-3 o tren tu duong dan moi (tao lai scene, add lai script tu
+thu muc moi; script cu trong OBS tro duong dan cu thi xoa di). Neu
+khong muon add lai script, sua thu_muc_mux trong Tools > Scripts
+thanh <goc app moi>/du-lieu/da-mux roi bam Reload — nhung scene van
+phai tao lai + import lai vi duong dan trong scene la tuyet doi.
+
+QUY TRINH 4 TAB
+---------------
+1. Chuan bi: tha video goc sach (ro tieng, khong nhac nen) vao, bam
+   Chep loi. Model chep loi mac dinh large-v3 — lau nhat nhung chinh
+   xac nhat (lan dau tai model khoang 3GB); muon nhanh thi tu chon
+   medium/small. Chep loi mau clone va cham diem giong cung mac dinh
+   large-v3. Doc OmniVoice o muc chat luong cao nhat (num_step 32,
+   lau hon, giong hay hon). Sua text
+   trong bang doan (ten san pham, so tien ASR hay nghe sai). Bang doan
+   tu luu, tat/mo lai app khong mat. Video goc tu copy thanh
+   du-lieu/video-cam.mp4 de OBS dung khi live.
+
+2. Tao giong (OmniVoice - hop video KHONG lo mat, giong tron vanh ro
+   chu nghe nhu long tieng):
+   - Giong co san: nhap so giong can tao (mac dinh 8, toi da 50),
+     chon Nu/Nam/Ca hai, bam Tao giong mau. Moi giong duoc cham diem
+     tu dong 0-10 (do ro chu + audio), hay nhat len dau; nghe va
+     XOA giong khong on, con lai bao nhieu dung het bay nhieu (mac
+     dinh tick tat ca, bo tick de loai tam). Diem chi la danh gia tu
+     dong, nghe va xoa la quyet dinh cuoi.
+   - Clone: tha file mau 3-10 giay, bam Chep loi mau tu dong, sua loi
+     thoai cho dung tung chu.
+   Bam Doc bang tat ca giong da tick + ghep khop: moi giong thanh 1
+   giong nen kem nhan + diem vao pool. Xem video-khop.mp4 ngay tren
+   giao dien (ban cua giong doc cuoi cung).
+   Duong OpenVoice (video lo mat) o hop duoi cung tab nay:
+   - Lan dau bam Cai OpenVoice (app tu tai ma nguon + checkpoint V2
+     ve C:\openvoice, can mang; da cai roi thi bo qua).
+   - Mau giong panel cu tu hien o danh sach; them mau moi 10-30 giay
+     duoc. Tick mau muon ren, keo thanh tau (0,1 nhe - 0,7 manh, mac
+     dinh 0,30), bam Ren mau OpenVoice (ren cao do 0 tu audio goc
+     tab Chuan bi). Nghe tung ban, tick ban hay nhat, bam Luu mau da
+     tick thanh giong nen (tu gan nhan OpenVoice) roi qua tab Nhan
+     ban nhan 81 ban. Loi ren tu ghi thu muc test bug.
+
+3. Nhan ban: bam Nhan ban TAT CA giong nen de nhan het pool (hoac
+   chon 1 giong nen), kiem tra nhan nguon canh ten giong
+   (OmniVoice tu co; giong tha tay thi chon nhan OpenVoice/OmniVoice
+   truoc), de 81 ban, bam Nhan ban. Moi giong ra 81
+   ban DSP trong du-lieu/bien-tau/<giong>/ (video 30 phut uoc tinh
+   ~40 phut CPU + ~4,7GB moi giong - de du-lieu tren o con trong).
+   Gio sach uoc tinh = so ban x do dai video x so giong
+   (30 phut: 40,5 gio/giong; 5 giong ~202,5 gio ly thuyet).
+
+4. Phat live: de che do Tu dong (theo nhan tung giong), xem bang tung
+   giong kem nhan + che do ap dung + vong sach con tung giong, gan
+   nhan cho giong chua-ro neu co. Dong TONG vong sach con lai cong don
+   tung giong + quy ra gio: giong OmniVoice = ban chua phat (chac
+   chan), giong OpenVoice = UOC TINH theo nguon/vi tri chua dung.
+   Them 1 giong OmniVoice (81 ban) = +81 vong sach; them 1 mau
+   OpenVoice pool tron kieu cu khoang +2,5 vong.
+   Bam nut "Tao scene OBS cho may nay" tren tab, import scene do vao
+   OBS (Scene Collection -> Import), add script obs/obs-tron-app.py
+   1 lan trong Tools > Scripts, TAT Loop o Video Cam, an/xoa Audio
+   Giong (shader + overlay da nam san trong scene sinh ra). Mo OBS
+   truoc live vai phut de ban phat #1 san sang. Chi tiet bang duong
+   dan o muc "DUONG DAN OBS" tren.
+   DON VIDEO DA DUNG (v1.6.2): app tu don du-lieu/da-mux 1 lan khi
+   mo app (o nen) va script OBS tu xoa ban mux sau moi vong live.
+   Tab Phat live hien dung luong da-mux + so file, nut "Don video
+   da dung ngay" don ngay file mix cu + file tam con nam lai khi
+   OBS khong chay, bao da giai phong bao nhieu MB. Luon GIU ban
+   mix moi nhat (so lon nhat, khong rong) de OBS con file phat
+   ngay khi mo; KHONG xoa video goc du-lieu/video-cam.mp4, pool
+   bien-tau/, giong nen hay state chong lap. File dang bi OBS khoa
+   (dang phat) se bo qua, lan don sau thu lai.
+
+DU LIEU (tao khi chay, khong xoa tay)
+------------------------------------
+du-lieu/video-goc/   file tai len, bang doan, audio-khop, video-khop
+du-lieu/giong/       giong nen (.wav) + nhan <giong>.json + giong-mau/
+du-lieu/mau-openvoice/ mau giong dich OpenVoice da them
+du-lieu/openvoice-ren/ ban OpenVoice da ren cho nghe chon
+du-lieu/bien-tau/    81 ban DSP theo tung giong + nguon.json (nhan)
+du-lieu/da-mux/      ban phat dung 1 lan roi xoa
+du-lieu/video-cam.mp4        video goc OBS ghep tieng vao
+du-lieu/cau-hinh-phat.json   che do phat (app ghi, OBS doc moi vong)
+du-lieu/tron-mux-state.json  lich su chong lap - XOA LA MAT LICH SU
+
+CHAY TREN MAY MOI (v1.5.3)
+--------------------------
+Ban exe tu GitHub Actions da kem san trong thu muc app: Python nhung
+3.11 (python-nhung/) + ffmpeg/ffprobe static (ffmpeg/) — may Windows
+moi chua cai gi van chay duoc, khong can cai Python/ffmpeg truoc.
+Danh sach phu thuoc ben ngoai va cach app xu ly tung cai:
+- Python: kem san python-nhung/ (ban exe). Ban thu muc khong co
+  python-nhung thi can Python he thong 3.10-3.12 tren PATH.
+- ffmpeg/ffprobe: kem san ffmpeg/ canh exe (ban static BtbN win64
+  GPL, co filter rubberband). Launcher + giao dien + script OBS deu
+  uu tien ban kem nay; khong co thu muc ffmpeg/ moi dung ban tren
+  PATH he thong.
+- Thu vien Python (faster-whisper, omnivoice, DSP pyworld/
+  praat-parselmouth, goi nho OpenVoice, triton-windows) + PyTorch
+  CUDA: KHONG dong san (vai GB) — lan dau chay tu cai vao Python
+  nhung, can mang + vai GB o trong, chi 1 lan. Model Whisper
+  large-v3 (~3GB) va model OmniVoice cung tai lan dau dung.
+- Driver NVIDIA: khong dong kem duoc. May co card NVIDIA thi cai
+  driver moi nhat tu nvidia.com truoc; launcher kiem tra bang
+  nvidia-smi luc khoi dong va bao ro. Khong co card/driver thi app
+  van chay bang CPU, chi cham hon nhieu (chep loi + doc giong lau),
+  khong sap.
+- OBS Studio: cai rieng tren may moi (obsproject.com). Tab Phat live
+  bam "Tao scene OBS cho may nay" roi import
+  du-lieu/scene-obs-may-nay.json (dung import thang obs/scene-mau.json
+  vi con duong dan cu C:\OBS-AntiReplay); script obs/obs-tron-app.py
+  add 1 lan trong Tools > Scripts tu duong dan may moi. Bang duong
+  dan day du o muc "DUONG DAN OBS" tren.
+- OpenVoice: repo + checkpoint o C:\openvoice la duong dan tuyet doi,
+  KHONG di theo thu muc app. May moi bam nut Cai OpenVoice trong app
+  de cai lai (can mang; can Git — app bao ro neu thieu). Mau giong
+  da them nam trong du-lieu/mau-openvoice/ nen di theo ban copy.
+  Mau panel cu C:\OBS-AntiReplay\... chi la nguon liet ke them neu
+  may do co, khong bat buoc.
+- Font: giao dien web dung font he thong cua trinh duyet, khong can
+  cai font rieng.
+- Quyen ghi: app ghi du-lieu/ + "test bug/" ngay trong thu muc cua
+  no — de app o cho ghi duoc (vd D:\app-hop-nhat, Desktop), DUNG de
+  trong Program Files. Launcher thu ghi luc khoi dong, khong ghi
+  duoc thi bao ro + huong dan chuyen thu muc.
+- Cong 8765: giao dien o http://127.0.0.1:8765; cong ban (app cu con
+  chay) thi launcher canh bao ro, dong cua so app cu roi chay lai.
+
+CHUYEN MAY / CHUYEN THU MUC
+---------------------------
+Copy CA THU MUC app sang may moi — du-lieu/ (giong, pool 81 ban,
+video-cam.mp4, cau-hinh-phat.json, tron-mux-state.json lich su chong
+lap), "test bug/", python-nhung/, ffmpeg/ deu nam trong thu muc app
+nen mang theo het, khong mat giong/pool/state. May moi: bam dup
+mo-app.exe, lan dau tu cai thu vien vao Python nhung (can mang; thu
+vien da cai o may cu nam trong python-nhung/ thi copy theo la dung
+luon, khoi cai lai). Trong OBS may moi: cai OBS, tab Phat live bam
+"Tao scene OBS cho may nay" roi import du-lieu/scene-obs-may-nay.json,
+add script obs/obs-tron-app.py 1 lan tu duong dan moi (xoa script cu
+tro duong dan cu neu co), kiem tra log OBS: thu_muc_mux phai tro dung
+du-lieu/da-mux cua ban copy (script tu suy tu vi tri cua no; lech la
+script canh bao + ghi test bug, khong tu doi). Rieng OpenVoice: bam
+Cai OpenVoice trong app de cai lai C:\openvoice tren may moi.
+
+TEST BUG (BAO LOI)
+------------------
+Moi loi cua app va script OBS tu dong ghi 1 file vao thu muc
+"test bug" canh mo-app.bat. Khi bao loi: keo xuong cuoi giao dien,
+bam "Tai goi test bug (.zip)" roi gui 1 file zip do cho Muse.
+Giai nen ban app moi de len KHONG xoa thu muc test bug.
+Moi nut/o tick tren giao dien deu co dong chu thich ngay duoi:
+lam gi, mac dinh nao, khi nao nen bat/tat. Phan con lai app tu lam
+(dung 1 lan, mux just-in-time, DSP gom cac muc cao do).
+
+GIOI HAN NOI THANG
+------------------
+- OmniVoice la TTS: hop khong lo mat. Lo mat di duong OpenVoice/hybrid.
+- DSP khong sua duoc giong goc "chua" - chon mau hay la khau quyet dinh.
+- Gio sach cung theo tong so ban: muon live sach lau hon thi them giong.
+- Chua test live dai qua moc 12h05m bang app nay: live thu 2-3 vong
+  truoc, roi 1 buoi qua 12 gio de xac nhan.

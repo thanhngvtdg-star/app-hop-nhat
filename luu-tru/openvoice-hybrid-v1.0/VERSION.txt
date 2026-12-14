@@ -1,0 +1,11 @@
+hybrid-1.0 — 11/12/2026
+OpenVoice + DSP: mau giong hay nhat (OpenVoice, cao do 0) x 81 ban DSP
+(Praat PSOLA, 9 cao do x 9 do lech f0) + tron just-in-time (v1.3.18).
+
+- obs-tron-hybrid.py: tu obs-doi-video-mux-khi-het-video.py v1.3.18;
+  pool = da-bien-tau/<mau>/*_ban*.wav; nhom = mau giong; chon nhom it
+  dung nhat truoc; state rieng tron-mux-state-hybrid.json; khong worker.
+- doi_nhan_nha.py v4.4: luoi praat 9x9 = 81 (range them buoc 0.05).
+- Test test_hybrid_10.py: 30/30 PASS (luoi 81, render 81 ban dung so
+  mau, phan nhom, chon it dung nhat sat moc 405 vong, ffmpeg tron).
+- Chua test live that tren may Dat.

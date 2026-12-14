@@ -1,0 +1,150 @@
+THANH.NGVT — OPENVOICE: HUONG DAN NHANH (v1.3.18)
+================================================
+
+Bang nay DOI GIONG bang OpenVoice V2 — nhanh hon Seed-VC (1 ban 30 phut
+chi mat vai phut thay vi ~25 phut), nhung chat luong do duoc THAP HON
+Seed-VC. Nghe thu v02 truoc khi chay ca batch.
+
+Mo bang: double-click file .exe (sau khi dong goi) hoac chay
+`flet run bang-dieu-khien-openvoice.py`.
+
+BUOC 1 — CAI DAT NGAY (chi lam 1 lan tren may nay)
+--------------------------------------------------
+Bam "Cai dat ngay" o buoc 1. Bang tu lam het, khong go lenh:
+  - Cai Python 3.10 (neu thieu) + git (neu thieu) bang winget.
+  - Cai ffmpeg (neu thieu) bang winget (chi dung nguon winget) — nut
+    "Cai ffmpeg" o buoc 1 lam viec nay; worker can ffmpeg de doi mau
+    .m4a/.mp3 sang .wav, tach video va ghep mux.
+  - Tai repo OpenVoice ve C:\openvoice.
+  - Cai goi openvoice bang pip --no-deps + cac goi nho (librosa,
+    soundfile, eng_to_ipa, inflect, unidecode, pypinyin, cn2an, jieba).
+  - Tai checkpoint V2 tu Hugging Face (config.json + checkpoint.pth
+    ~125 MB) ve C:\openvoice\checkpoints_v2\converter\.
+  - Copy worker vao C:\OBS-AntiReplay\audio-doi-giong\.
+  - Cuoi buoc tu chay kiem tra: thanh cong = "Kiem tra OpenVoice:
+    9/9 muc dat."
+  - Neu cai xong ma bao "khong co CUDA" hoac import torch loi: bam nut
+    "Tu kiem tra & sua loi cai dat" o buoc 1 de bang tu tim DLL thieu
+    roi sua (nang torch 2.4.0 -> 2.4.1, cai lai VC++ Redist, ha numpy
+    2.x ve 1.26.4).
+  - May moi chua co Python cho OBS (de chay script mux trong OBS):
+    bam nut "Cai Python cho OBS" o buoc 1 — bang tai + cai Python 3.11
+    (OBS 30+ chi nhan dung ban 3.11, ban 3.10/3.14 khong dung duoc)
+    roi tu tro OBS toi no. Link tai:
+    https://www.python.org/ftp/python/3.11.9/python-3.11.9-amd64.exe
+    (o link trong bang, bam "Sao chep link" de cai tay neu can). Xong
+    mo OBS, vao Tools -> Scripts -> tab Python Settings, thay
+    "Loaded Python Version 3.11..." la duoc.
+
+BUOC 2 — TACH VIDEO THAT (moi video moi lam 1 lan)
+-----------------------------------------------
+1. Bam "Chon video that..." chon file video quay san (.mp4/.mov/.mkv).
+2. Bam "Tach video": bang tach video cam (khong tieng) + audio goc
+   (giong-goc.wav). Neu video moi: cac ban giong da doi cu duoc
+   CHUYEN vao thu muc backup da-doi-cu-... (khong xoa han) roi lam
+   lai tu dau; scene OBS tu sua ve audio v01.
+
+BUOC 3 — MAU GIONG + CHAY WORKER
+---------------------------------
+1. Bam "Them mau giong..." chon file mau (10-30 giay/giong, wav/mp3/
+   mp4/m4a). File cu bo vao thu muc mau-giong la chay — worker tu doi
+   sang .wav.
+2. (Tuy chon) Keo thanh "tau": 0,1 doi nhe, 0,7 doi manh, mac dinh 0,3.
+3. Bam "Test OpenVoice 30 giay" TRUOC: thanh cong thi log hien
+   "Test 30 giay OpenVoice: THANH CONG (RTF X.XX)" va co file
+   da-doi/test-30s-openvoice.wav de nghe thu.
+4. Bam "Chay Worker doi giong" de doi ca batch. So ban KHONG co dinh
+   99 nua: bang so cap (mau giong x cao do) chua dung — 10 mau = 50 ban,
+   21 mau = 105 ban, moi ban 1 van tay khac nhau. Muon them ban: them
+   mau giong roi chay lai worker (ban cu giu nguyen, khong lap cap).
+   Tu v1.2.5 mau giong xep theo so tu nhien (1, 2, ... 10 thay vi 1,
+   10, 11, 2...): ban moi chay theo thu tu so — v02 = mau 1, v03 =
+   mau 2... Panel dem dung so mau (21 .m4a + 21 .wav doi ra = 21 mau,
+   tong 106 ban) thay vi dem trung.
+   Tu 07/12/2026 worker MAC DINH KHONG ghep mux: file wav chi lam
+   mau de tron — script OBS tu tron 1 ban moi (60 giay/doan, cung 1
+   nhom cao do, pattern chua tung dung) roi mux voi video de phat
+   vong tiep theo trong luc live, file da phat tu xoa ngay. Chi tick
+   "Ghep tieng vao video" o buoc 3 khi muon worker ghep san toi da
+   3 ban thuan (chi de nghe thu) — dung ghep san ca loat, 106 ban
+   x 1,4 GB lam day o C: giua chung (gap 02/12).
+   Thanh tien do bao % + thoi gian con lai; dong "Ban moi nhat"
+   bao ban vua xong + RTF.
+5. Dung giua chung: bam "Dung Worker".
+6. "Can khop khau hinh (ban da doi)": chi dung cho cac ban lam tu
+   v1.1.0 tro ve truoc — tu v1.1.1 worker TU CAN KHOP sau moi ban
+   xong roi, ban moi ra da khop video.
+
+BUOC 4 — NGHE THU + MO OBS
+---------------------------
+- "Nghe thu ban v02": mo file da-doi/giong-v02.wav bang trinh phat
+  mac dinh (neu chua co v02 thi mo ban moi nhat).
+- "Mo OBS": mo OBS voi Scene Collection "TikTok Chong Phat Lap +
+  Doi Giong" (chung voi app Thanh.ngvt chinh).
+- "Khoi phuc scene Mux": sua cau truc scene OBS sang ban mux 1 nguon
+  (xoa Audio Giong, bo Render Delay, Sync Offset ve 0) — KHONG tro
+  Video Cam sang file nao nua. Mo OBS roi nap lai script de script
+  chuan bi ban tron moi roi tu tro Video Cam vao do. Chi con
+  1 viec tay: them script obs-doi-video-mux-khi-het-video.py trong
+  Tools -> Scripts cua OBS.
+
+BUOC 5 — SUA LOP PHU DONG (chu chay, dong tin)
+-----------------------------------------------
+- "Mo bang sua lop phu": mo file bang-dieu-khien.html bang trinh
+  duyet — chinh chu chay duoi man hinh, cac dong tin luan phien,
+  toc do chay/xoay, xem truoc truc tiep. Chon thu muc
+  C:\OBS-AntiReplay 1 lan (bang tu nho), sau do bam nut xanh
+  "Luu de vao overlay.html" trong bang la xong, khong can chep tay;
+  neu trinh duyet khong ho tro thi dung nut tai xuong roi chep de tay.
+  Xong thi chuot phai nguon Lop Phu Dong trong OBS -> Lam moi.
+- Hat nhieu (grain.html) va man hinh nghi (interstitial.html)
+  van sua tay trong file.
+
+Luu y:
+- Chay duoc tren ca card GTX 1060 3GB/6GB (chay FP32, khong can
+  tensor cores); card 3GB tu chia doan convert con 60 giay de khoi
+  het VRAM. Buoc 1 cai torch 2.4.1 CUDA 12.1 (ban 2.4.0 thieu file
+  libomp140, khong dung) va tu sua numpy 2.x neu gap.
+- So ban worker lam = so mau giong x 5 muc cao do (tat doi cao do thi
+  moi mau 1 ban); them mau giong giua chung khong lap cap cu (worker
+  ghi nho cap da dung, ban cu khoi tao tu worker.log).
+- Tu v1.1.2 worker cat cac doan CHONG nhau 50ms roi crossfade
+  nen ban moi ra co tong do dai dung bang file goc, het lech
+  khau hinh tu goc; tu can khop (v1.1.1) van chay sau moi ban
+  de phong lech du. Nut "Can khop khau hinh" chi dung cho ban
+  cu lam tu v1.1.0 tro ve truoc.
+- Chi dung giong nguoi trong team, co dong y. Giong AI chi dung cho
+  video quay san, phai bat nhan AI-generated content khi dang.
+- Ban nay co nhan dien Nguyen Van Thanh: anh dai dien o dau bang va
+  icon cua exe/bo cai lam tu anh dai dien (nen vang).
+- Tu v1.3.18: sua 2 cho yeu dan cua lop chong lap sau ~12 gio live — (1) shader hat nhieu: seed = floor(t*24) tang mai lam float32 mat chinh xac, so gia tri hash rieng/khung sut tu ~2563 xuong ~123 o moc 12 gio; nay quan thoi gian hat theo 1 gio (fmod(t, 3600)) nen hat giu do da dang ca ngay; (2) tron audio: them quy tac nguon-theo-vi-tri, tranh dung lai cung nguon o dung vi tri timeline qua cac vong (truoc day chi cam lap cap doan, sau ~24 vong ~30% doan lap nguon o dung cho do); suy tu cap_da_dung san co, khong them truong state, file state cu van dung duoc. Sau ~20 vong moi vi tri da dung het 20 nguon nen lap nguon bat buoc xuat hien tro lai, nhung moi doan van duoc bien doi cao do/khau do rieng theo pattern nen am thanh van khac vong cu.
+- Tu v1.3.17: sua loi script lam mat scene Live sau ~2 gio live — ham doi khung hinh moi vong goi thua obs_scene_release (obs_scene_from_source chi tra con tro muon, khong tang ref) nen moi vong tru 1 ref cua scene Live Chinh; sau ~4 vong ref ve 0 thi OBS huy luon scene. Da bo lenh release thua, chi release scene_src. Neu dang dung ban cu thi live qua 2 gio se lai mat scene — cap nhat script truoc live dai.
+- Tu v1.3.16: nut 'Khoi phuc scene Mux' them lai scene + nguon bi thieu tu bo scene mau kem theo app (vd file scene chi con scene 'Nghi Giai Lao' thi bam nut nay se co du lai 2 scene Live + Video Cam + lop phu) va dua scene hien tai ve 'Live Chinh' — OBS loi mat scene thi bam khoi phuc la du bo tro lai, khong can doi ten file roi chep tay.
+- Tu v1.3.15: sua crash OBS c0000005 ngay 09/12/2026 18:12 (audio thread, obs_source_enum_active_tree) — tin hieu media_ended chay tren luong media cua nguon video, khong phai luong chinh, nen handler cu doi file truc tiep tu do; tu ban nay handler chi dat co, timer 2 giay (luong chinh) moi doi ban. Het vong video doi nhu cu, chi cham toi da 2 giay.
+- Tu v1.3.14: nap script OBS thi Video Cam tu tro ve ban tron da mux san co (moi nhat trong da-mux, thoi luong khop video goc) thay vi den man hinh cho tron ban moi; tat nham OBS roi mo lai thi live sang lai ngay. File hien tai con ton tai thi giu nguyen.
+- Tu v1.3.13: doi video (video_ky doi) hoac worker chay lai voi mau giong khac that su thi so thu tu ban tron reset ve #1 cung luc voi pattern + cap doan da dung (truoc day van tang tiep, vd doi video moi van dem 063, 064...). Chi noi duoi them mau moi thi KHONG reset.
+- Tu v1.3.12: sua loi bang dieu khien doc sai duong dan file tron-mux-state.json (doc trong thu muc da-doi, trong khi script OBS ghi ra canh thu muc da-doi) nen muc 'So ban tron da dung' va dong 'Pattern' luon bao 'chua co du lieu tron' du live da tron nhieu ban. Sau ban nay, bang doc dung file o audio-doi-giong/tron-mux-state.json nen dem hien dung.
+- Tu v1.3.11: muc 'So ban tron da dung' o buoc 3 — dem so ban tron da
+  dung cho video nay, thanh tien do pool cap doan (xanh/vang/do) + so
+  vong sach con lai va khuyen nghi doi video hay them mau giong.
+- Tu v1.3.10: logic cap doan dung cho moi thoi luong video — so doan
+  tinh rieng tu thoi luong tung video, doi video thi tu reset; doi do
+  dai doan (60s -> 30s) tren cung video cung reset cap doan cu.
+- Tu v1.3.9: quy tac cap doan theo ten doan — cap ke A1-B2, B1-C2...
+  chi ghep lien nhau dung 1 lan trong toan bo tien trinh ghep; cung cap
+  nguon (X, Y) o vi tri khac la doan am thanh khac nen duoc phep. 20 mau
+  (nhom 20/20/20) du ~1.140 vong sach. Ban v1.3.8 hieu sai thanh cap
+  nguon nen chi tinh duoc 3 vong sach — da sua.
+- Tu v1.3.8: quy tac cap ke TOAN CUC — cap (A, B) chi ghep lien nhau dung
+  1 lan trong toan bo tien trinh ghep (moi vong), de khong co doan 2 phut
+  nao lap lai o bat ky cho nao trong live; het cap moi thi dung lai cap it
+  dung nhat va log CANH BAO. Live 12 tieng can ~48 mau de tuan thu tron
+  ven (20 mau chi du 3 vong sach, 10 mau khong du 1 vong).
+- Tu v1.3.7: quy tac tron moi — cap ke (A, B) chi xuat hien toi da 1 lan
+  trong 1 vong (pool nho thi van lap lai cap khi het cap moi, khong ket
+  tron; muon tuan thu tron ven can nhom >= 6 mau, tong ~18 mau tro len).
+- Tu v1.3.6: het pattern (pool mau nho) thi script tu reset de live chay
+  tiep (log CANH BAO, panel muc 3 hien so pattern da dung + so vong con
+  lai) thay vi dung hinh; diem noi vong co mo dan 0,4-0,7 giay random qua
+  shader (thieu filter thi doi thang nhu cu).
+- Neu log bao loi: bam "Sao chep nhat ky" roi gui toi.

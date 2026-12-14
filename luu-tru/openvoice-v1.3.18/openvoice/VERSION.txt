@@ -1,0 +1,500 @@
+v1.3.18 — 11/12/2026 (sửa 2 chỗ yếu dần của lớp chống lặp sau ~12 giờ live)
+--------------------------------------------------------
+- Nghi vấn tối 10/12/2026: live tới ~12 giờ 05 phút thì lớp chống
+  phát lặp yếu đi. Đọc lại code thấy 2 chỗ cùng chạm vùng yếu ở
+  ~24 vòng (video 30 phút):
+  (1) Shader hạt nhiễu: seed = floor(t*24) tăng mãi làm float32
+      mất chính xác — mô phỏng đếm số giá trị hash riêng/khung
+      (lưới 64x36) sụt từ 1724 lúc 0h xuống 463 lúc 6h, 123 lúc 12h,
+      32 lúc 24h; hạt vẫn đổi mỗi khung nhưng thô hơn rất nhiều.
+  (2) Trộn audio: quy tắc cặp đoạn chỉ cấm lặp CẶP (X, Y) ở đúng vị
+      trí i, nhưng nguồn X vẫn lặp lại ở đúng vị trí i qua các vòng
+      — mô phỏng 30 vòng (20 nguồn, 30 đoạn/vòng, 1 nhóm cao độ):
+      bản cũ có 25,7% đoạn trùng nguồn ở đúng vị trí trong 10 vòng
+      đầu, 37,5% trong 19 vòng đầu, 68,0% từ vòng 20 trở đi.
+- Sửa (1): quấn thời gian hạt theo 1 giờ — tg = fmod(t, 3600.0),
+  seed = floor(tg*24.0) — seed luôn nhỏ (< 86400) nên hạt giữ độ
+  đa dạng cả ngày; mô phỏng: 1724 giá trị riêng/khung ở mọi mốc
+  0h/6h/12h/24h (cả giữa giờ 12h05m, 23h59m). Chu kỳ lặp của hạt
+  là 1 giờ nhưng mỗi khung trong giờ vẫn khác nhau; các lớp
+  zoom/drift/chroma/độ sáng/fade không đổi.
+- Sửa (2): thêm quy tắc nguồn-theo-vi-tri trong bộ chọn tham lam —
+  sau quy tắc cặp đoạn, ưu tiên nguồn chưa/ít dùng ở đúng vị trí
+  đoạn sắp chọn. Suy từ cap_da_dung sẵn có ([X, Y, i] nghĩa là X ở
+  vị trí i, Y ở vị trí i+1), KHÔNG thêm trường state mới, file
+  tron-mux-state.json cũ dùng được ngay. Mô phỏng cùng điều kiện:
+  bản mới chỉ 0,0% đoạn trùng nguồn trong 10 vòng đầu, 0,4% trong
+  19 vòng đầu, 0,0% trùng vòng liền kề. Giới hạn thật: mỗi vị trí
+  chỉ có 20 nguồn nên sau ~20 vòng pool cạn hết — từ vòng 21 trở
+  đi trùng nguồn là bắt buộc (bản mới 99,3%, bản cũ 68,0%), chỉ
+  còn tránh trùng vòng liền kề (bản mới ≤5%) và đổi đều các nguồn
+  (mỗi nguồn dùng tối đa 2 lần/vị trí sau 30 vòng); bù lại mỗi đoạn
+  vẫn được biến đổi cao độ/khẩu độ riêng theo pattern (0,5–1,0 /
+  0,3–0,7 semitone, không đổi ở bản này) nên âm thanh vẫn khác
+  vòng cũ. Muốn kéo dài vòng sạch thì thêm mẫu giọng.
+- Test: test_openvoice_1318.py — 35/35 PASS (shader mô phỏng
+  float32, trộn audio 30 vòng cũ/mới cùng seed, hồi quy cặp đoạn
+  không lặp + không 2 đoạn kề trùng nguồn + state cũ nạp được).
+- Đổi file: shader + script OBS (logic), panel/worker/workflow/
+  .iss/guide/VERSION.txt chỉ đổi số phiên bản 1.3.17 -> 1.3.18.
+v1.3.17 — 10/12/2026 (sửa lỗi script làm mất scene Live sau ~2 giờ live)
+--------------------------------------------------------
+- Lỗi gặp 10/12/2026: live chạy ~1 giờ 57 phút thì OBS mất scene
+  '🔴 Live Chính' (file scene còn scene_order đủ 3 nhưng nguồn scene
+  đã mất, current_scene rỗng), preview đen, TikTok tạm dừng LIVE.
+  Nguyên nhân (đã đối chiếu code libobs obs-scene.c):
+  obs_scene_from_source chỉ trả về con trỏ MƯỢN của scene (không
+  tăng ref), còn obs_scene_release lại trừ 1 ref của chính scene
+  source đó. Hàm _dat_khung_hinh_moi (đổi khung hình ngẫu nhiên mỗi
+  vòng, từ v1.3.6) gọi cả hai rồi release thêm scene_src nên mỗi vòng
+  trừ NET 1 ref của scene Live Chính; scene đang live giữ ~4 ref
+  (bộ scene + scene hiện tại + Virtual Camera + preview) nên sau
+  ~4 vòng (~2 giờ) ref về 0 và OBS hủy luôn scene. Chỉ scene đang
+  live bị ảnh hưởng (scene Zoom nhẹ và Nghỉ Giải Lao còn nguyên).
+- Sửa: bỏ cả 3 lệnh obs_scene_release trong script
+  (_dat_khung_hinh_moi 2 chỗ, _khoi_phuc_khung_hinh 1 chỗ) — chỉ
+  release scene_src đã lấy ở obs_frontend_get_current_scene. Tính
+  năng đổi khung hình giữ nguyên, chỉ sửa cân bằng ref.
+- Chỉ script OBS đổi logic; panel/worker/workflow/.iss/guide chỉ đổi
+  số phiên bản 1.3.16 -> 1.3.17.
+v1.3.16 — 10/12/2026 (nút 'Khôi phục scene Mux' khôi phục cả scene bị thiếu)
+--------------------------------------------------------
+- Lỗi gặp 10/12/2026: file Scene Collection trên máy chỉ còn đúng 1
+  scene '☕ Nghỉ Giải Lao' (2 scene Live + Video Cam + lớp phủ đã
+  mất khỏi file), nên bấm 'Mở OBS' hay 'Khôi phục' đều chỉ ra màn
+  hình nghỉ 'TẠM NGHỈ'. Nguyên nhân: nút Khôi phục cũ chỉ sửa nguồn
+  bên trong file đang có (xóa Audio Giong, bỏ Render Delay, Sync
+  Offset về 0) — không đụng tới danh sách scene, không tạo lại scene
+  đã mất; nút Mở OBS chỉ mở app với bộ scene đó; script OBS cũng
+  không chuyển/tạo scene bao giờ. File scene mẫu kèm app (đủ 3 scene,
+  scene hiện tại là '🔴 Live Chính') thì không có lỗi này — các bản
+  v1.2.1 tới v1.3.15 đều đủ 3 scene, nên 2 scene Live mất từ thao
+  tác trên máy (xóa tay trong OBS hoặc ghi đè file), không phải do
+  code xóa.
+- Từ v1.3.16, hàm _sua_scene_mux_1_nguon nhận thêm mau_scene (dict
+  bộ scene Mux kèm theo app) và gọi _khoi_phuc_scene_thieu: thêm lại
+  mọi scene + nguồn có trong mẫu mà file hiện tại thiếu (chỉ thêm,
+  không ghi đè scene/nguồn đã có — tùy chỉnh của người dùng được giữ
+  nguyên; 'Audio Giong' không bao giờ được thêm lại); Video Cam thêm
+  lại được để trống local_file (không trỏ về video-cam-v01.mp4 — bản
+  thuần, worker không bao giờ tạo; script OBS sẽ tự trỏ vào bản trộn
+  mới khi nạp); scene hiện tại được đưa về '🔴 Live Chính' để OBS mở
+  lên hiện ngay scene live thay vì màn hình nghỉ. Cả 2 đường gọi
+  (nút 'Khôi phục scene Mux' và tự khôi phục sau khi worker xong)
+  đều dùng chung logic này và ghi log tên scene/nguồn đã khôi phục.
+- Chỉ panel đổi logic; worker/script/workflow/.iss/guide chỉ đổi
+  số phiên bản 1.3.15 -> 1.3.16.
+v1.3.15 — 09/12/2026 (sửa crash OBS c0000005 khi hết vòng video: media_ended chỉ đặt cờ, đổi bản trên timer luồng chính)
+--------------------------------------------------------
+- Crash 09/12/2026 18:12 (OBS 32.2.2, Windows 10): Unhandled exception
+  c0000005, luồng audio-io, obs.dll!audio_callback ->
+  obs_source_enum_active_tree — luồng audio đang duyệt cây nguồn đang
+  hoạt động thì gặp con trỏ nguồn không còn hợp lệ (use-after-free).
+  Cùng lúc, luồng đồ họa kẹt ở pthread_mutex_lock trong
+  recalculate_transition_size (đang tính lại transition/scene).
+- Nguyên nhân khớp nhất: handler media_ended của script chạy trên LUỒNG
+  MEDIA của nguồn video (luồng giải mã ffmpeg), không phải luồng chính
+  của OBS, nhưng bản cũ gọi thẳng đổi_bản (obs_source_update đổi file
+  Video Cam + sửa filter shader + đổi khung hình scene) ngay trên luồng
+  đó — đua với luồng audio đang duyệt cây nguồn. Lỗi không xảy ra mỗi
+  vòng vì là race theo thời gian (chỉ crash khi đổi đúng lúc audio
+  đang duyệt), nên live nhiều vòng mới crash 1 lần.
+- Từ v1.3.15, on_media_ended CHỈ ĐẶT CỜ yeu_cau_doi_ban (không gọi bất
+  kỳ hàm OBS nào); timer 2 giây kiểm_tra_định_kỳ (luồng chính) đọc cờ
+  rồi mới đổi bản. Mọi thao tác đổi nguồn/scene/filter từ nay chỉ chạy
+  trên luồng chính. Hết vòng đổi như cũ, chỉ chậm tối đa 2 giây.
+  Timer vốn đã có sẵn 2 đường dự phòng (chuyển trạng thái PLAYING ->
+  ENDED và bản trộn sẵn mà video không phát) nên tín hiệu lỡ vẫn đổi.
+- Chỉ script OBS đổi logic; panel/worker/workflow/.iss/guide chỉ đổi
+  số phiên bản 1.3.14 -> 1.3.15.
+v1.3.14 — 09/12/2026 (script OBS tự trỏ Video Cam về bản trộn đã mux sẵn khi mở lại OBS)
+--------------------------------------------------------
+- Trước đây khi nạp script, Video Cam luôn bị trỏ về đường dẫn bản trộn
+  TIẾP THEO (file chưa có) nên OBS đen màn hình tới khi trộn xong, và
+  các file trộn thừa (đã chuẩn bị xong nhưng chưa phát) bị xóa sạch.
+  Tắt nhầm OBS rồi mở lại thì Video Cam vẫn trỏ tới file trộn cũ đã bị
+  xóa sau khi phát xong nên OBS báo thiếu file, màn hình đen.
+- Từ v1.3.14, khi nạp script:
+  * Video Cam đang trỏ tới file trộn còn tồn tại -> GIỮ NGUYÊN (đang
+    phát tốt, hết vòng thì đổi như thường; nạp lại script giữa live
+    không còn làm đen màn hình vô cớ).
+  * File hiện tại đã mất (bị xóa sau khi phát xong) hoặc là bản thuần
+    (video-cam-v*.mp4, không bao giờ phát) -> tự trỏ ngay sang bản
+    trộn MỚI NHẤT còn trong da-mux (đã trộn xong, chưa phát — không
+    phải phát lặp) để live sáng lại ngay, khỏi chờ trộn bản mới.
+    Chỉ nhận file có thời lượng khớp video gốc hiện tại (lệch <= 2
+    giây) khi cả 2 đều đọc được — tránh phát nhầm bản trộn của video
+    cũ; không đọc được thời lượng thì vẫn nhận.
+  * Không có bản trộn sẵn nào thì mới trỏ về đường dẫn bản trộn tiếp
+    theo (file chưa có -> OBS đen tới khi trộn xong) như trước.
+- Chỉ đổi script OBS; panel/worker chỉ đổi số phiên bản cho khớp.
+--------------------------------------------------------
+v1.3.13 — 09/12/2026 (đánh số bản trộn lại từ #1 khi đổi video hoặc chạy lại worker với mẫu giọng khác)
+--------------------------------------------------------
+- Trước đây số thứ tự bản trộn (so_tron_tiep) tăng tiếp cả khi đổi
+  video: đổi video mới thì bản trộn vẫn đếm tiếp 063, 064... gây khó
+  theo dõi. Từ v1.3.13, đổi video (video_ky đổi) hoặc worker chạy lại
+  với mẫu giọng khác thật sự thì số bản trộn reset về #1 cùng lúc với
+  pattern + cặp đoạn đã dùng — video mới thì đếm lại từ đầu.
+- Chỉ nối đuôi thêm mẫu giọng mới thì KHÔNG reset (giữ nguyên như cũ,
+  tránh lỗi lặp 12 tiếng đã sửa ngày 08/12). Cùng video nhưng đổi độ
+  dài đoạn (DOAN_GIAY) cũng không reset số thứ tự.
+- Lưu ý: bản này chỉ có tác dụng từ lần đổi video / chạy lại worker
+  TIẾP THEO. Nếu đã đổi video rồi mà số vẫn đang đếm tiếp (vd 063),
+  muốn về #1 ngay thì tắt OBS, xóa file
+  C:\OBS-AntiReplay\audio-doi-giong\tron-mux-state.json rồi mở lại
+  OBS (lịch sử pattern/cặp của video mới đã reset sẵn khi đổi video
+  nên xóa không mất gì đáng kể), script sẽ tạo lại state mới và đếm
+  từ bản #1.
+--------------------------------------------------------
+v1.3.12 — 09/12/2026 (sửa lỗi bảng điều khiển đọc sai đường dẫn file tron-mux-state.json nên mục đếm số bản trộn luôn báo 'chưa có dữ liệu trộn'; logic trộn giữ nguyên v1.3.11)
+--------------------------------------------------------
+- Mục mới ở bước 3 "Số bản trộn đã dùng (mux tạo video)": đếm số bản
+  trộn đã dùng cho video này (len(hash_pattern) trong
+  tron-mux-state.json), thanh tiến độ pool cặp đoạn đã dùng X/Y (xanh
+  <70%, vàng 70-90%, đỏ >=90%), dòng còn lại khoảng M vòng sạch (tối đa
+  N vòng) + khuyến nghị rõ ràng: còn nhiều thì cứ chạy; sắp hết thì
+  thêm mẫu giọng rồi chạy Worker mới (thêm ~6*k vòng sạch/mẫu, k =
+  file/nhóm) để dùng lại video này, hoặc đổi video khác để reset về 0.
+  Tự làm mới mỗi 5 giây (vòng poll) và khi bấm Kiểm tra trạng thái.
+- Đổi video (video_ky đổi) tự reset về 0; thêm mẫu giọng thì pool tăng
+  mà không reset — đúng 2 cách dùng lại video.
+--------------------------------------------------------
+v1.3.10 — 08/12/2026 (logic cặp đoạn dùng được cho mọi thời lượng video + reset khi đổi độ dài đoạn)
+--------------------------------------------------------
+- Mỗi video tính số đoạn riêng từ thời lượng của chính nó
+  (so_doan = ceil(thời lượng / DOAN_GIAY)); video khác thì video_ky
+  (kích thước + thời lượng + sha1 1MB đầu) đổi nên tự reset toàn bộ
+  pattern + cặp đoạn đã dùng — cặp đoạn của video cũ không bao giờ
+  lẫn sang video mới.
+- Thêm bảo vệ: cùng 1 video nhưng số đoạn đổi (người dùng đổi DOAN_GIAY,
+  vd 60s -> 30s) thì reset pattern + cặp đoạn đã dùng, vì vị trí i lúc
+  này là âm thanh khác — giữ lại chỉ cấm nhầm cặp mới.
+- Đã kiểm tra nhiều thời lượng: 90 giây, 5, 10, 30, 45, 60, 90, 120
+  phút và 31,5 phút (đoạn cuối lẻ) — đều 0 cặp đoạn lặp sau 30 vòng,
+  không lỗi; video 1 đoạn (dưới 60 giây) cũng trộn được (không có cặp).
+--------------------------------------------------------
+v1.3.9 — 08/12/2026 (quy tắc cặp đoạn theo tên đoạn: A1-B2 chỉ dùng đúng 1 lần trong toàn bộ tiến trình ghép)
+--------------------------------------------------------
+- Sửa hiểu nhầm ở v1.3.8: quy tắc đúng là về CẶP ĐOẠN (tên đoạn), không
+  phải cặp file nguồn. 20 mẫu giọng x 3 cao độ = 60 file, mỗi file cắt
+  thành đoạn 60 giây đặt tên theo vị trí + số file (file 1: A1, B1,
+  C1...; file 2: A2, B2, C2...). Cặp kề A1-B2, B1-C2... chỉ được ghép
+  liền nhau đúng 1 lần trong toàn bộ tiến trình ghép; cùng cặp nguồn
+  (X, Y) ở vị trí khác là đoạn âm thanh khác (nội dung khác) nên được
+  phép. Các cặp đoạn đã dùng lưu dạng [X, Y, i] trong state.
+- Cách làm: chọn tham lam theo vị trí (ưu tiên cặp chưa dùng ở đúng vị
+  trí đó, hết thì chọn cặp ít dùng nhất ở vị trí đó), không bao giờ kẹt
+  trộn; đổi video/worker thì reset cùng hash pattern. Panel mục 3 hiện
+  "Cặp kề đã dùng: X/Y" với Y tính theo cặp đoạn.
+- Sức chứa (nhóm 20/20/20 — mỗi giọng render đủ 3 cao độ nên mỗi nhóm
+  có đủ 20 file, không phải 7/7/6): 3*29*20*19 = 33.060 cặp đoạn, đủ
+  ~1.140 vòng sạch (~570 tiếng live). Bản v1.3.8 hiểu sai thành cặp
+  nguồn nên chỉ tính được 3 vòng sạch — đã sửa.
+--------------------------------------------------------
+v1.3.8 — 08/12/2026 (quy tắc cặp kề TOÀN CỤC: 1 cặp (A, B) chỉ dùng đúng 1 lần trong toàn bộ tiến trình ghép)
+--------------------------------------------------------
+- Quy tắc cặp kề mở rộng từ 1 vòng (v1.3.7) lên toàn bộ tiến trình ghép:
+  cặp (A, B) chỉ được ghép liền nhau đúng 1 lần trong mọi vòng, để không
+  có đoạn 2 phút nào lặp lại ở bất kỳ chỗ nào trong live. Các cặp đã dùng
+  lưu trong state["cap_da_dung"] (ghi ngay khi chọn xong pattern, cùng lúc
+  với hash pattern); đổi video hoặc worker chạy lại với mẫu khác thì reset
+  cùng lúc với hash pattern.
+- Cách làm: mạch Euler ngẫu nhiên trên đồ thị các cặp CHƯA dùng; hết cặp
+  mới thì chọn tham lam (ưu tiên cặp chưa dùng, rồi cặp ít dùng nhất) và
+  log CẢNH BÁO — không bao giờ kẹt trộn. Panel mục 3 hiện thêm "Cặp kề đã
+  dùng: X/Y".
+- Giới hạn toán học: 1 vòng 30 đoạn cần 29 cặp; live 12 tiếng (24 vòng)
+  cần 696 cặp → nhóm >= 16 mẫu (tổng ~48 mẫu). 20 mẫu (nhóm 7/7/6, 114
+  cặp) chỉ đủ 3 vòng sạch (vòng 4 phải lặp ít nhất 16 cặp trong nhóm);
+  10 mẫu (nhóm 4/3/3, 24 cặp) không đủ cả 1 vòng (vòng 1 đã lặp 17 cặp
+  ở nhóm 4 mẫu).
+--------------------------------------------------------
+v1.3.7 — 08/12/2026 (quy tắc trộn: 2 đoạn 60 giây kề nhau không lặp lại trong 1 vòng)
+--------------------------------------------------------
+- Quy tắc trộn mới trong chon_ban_tron: cặp kề (A, B) chỉ xuất hiện tối đa
+  1 lần trong 1 pattern (1 vòng), để không có khối 2 đoạn (120 giây) nào
+  lặp lại trong cùng 1 vòng. Cách làm: mạch Euler ngẫu nhiên (Hierholzer)
+  trên đồ thị có hướng đầy đủ — đảm bảo không lặp cặp khi đủ cạnh; pool
+  nhỏ không đủ cạnh thì dùng chọn tham lam (ưu tiên cặp chưa dùng, rồi cặp
+  ít dùng nhất) để các lần lặp trải đều, không bao giờ kẹt trộn. Muốn tuân
+  thủ trọn vẹn thì cần nhóm >= 6 mẫu (tổng ~18 mẫu trở lên): nhóm 6 mẫu có
+  6*5 = 30 cạnh, vừa đủ cho 29 cặp kề của vòng 30 đoạn. Nhóm 4 mẫu (12
+  cạnh) và 3 mẫu (6 cạnh) bắt buộc phải lặp cặp — mức tối thiểu lý thuyết
+  là ceil(29/12)=3 lần (nhóm 4) và ceil(29/6)=5 lần (nhóm 3).
+- Panel mục 3: số vòng còn lại đổi thành "còn tối đa ~Z vòng" (quy tắc cặp
+  làm không gian pattern thật nhỏ hơn công thức cũ).
+--------------------------------------------------------
+v1.3.6 — 08/12/2026 (phao cứu sinh hết pattern + mờ dần ở điểm nối vòng)
+--------------------------------------------------------
+- Phao cứu sinh hết pattern (rủi ro 2): khi chon_ban_tron không còn pattern mới
+  (pool mẫu nhỏ), script tự reset danh sách pattern đã dùng (giữ lại hash vòng
+  đang phát để không lặp ngay) và log CẢNH BÁO, live chạy tiếp bằng pattern cũ
+  thay vì đứng hình. Bộ đếm so_lan_reset_pattern lưu trong tron-mux-state.json;
+  panel (mục 3) hiện số pattern đã dùng, số lần reset và số vòng còn lại ước tính.
+- Mờ dần ở điểm nối vòng (rủi ro 3): shader thêm uniform Fade_Black; script
+  tăng dần 0→1 trước khi đổi file rồi giảm về 0 sau, tổng 0,4–0,7 giây random
+  mỗi vòng, che vết cắt cứng. Thiếu filter thì đổi thẳng như cũ; lỗi giữa chừng
+  thì tự trả màn hình về sáng; gỡ script cũng trả về sáng.
+--------------------------------------------------------
+v1.3.5 — 08/12/2026 (bảng sửa lớp phủ có nút Lưu đè, khỏi chép tay)
+--------------------------------------------------------
+- bang-dieu-khien.html thêm nút "Lưu đè vào overlay.html": bấm "Chọn thư mục…" rồi chọn C:\OBS-AntiReplay 1 lần (bảng tự nhớ bằng IndexedDB, lần sau mở lại tự nối và tự đọc 4 giá trị hiện tại trong overlay.html để điền sẵn vào form), sau đó mỗi lần sửa xong chỉ cần bấm Lưu đè là ghi thẳng vào overlay.html, không cần tải về chép tay nữa. Nút tải xuống vẫn giữ làm dự phòng cho trình duyệt không hỗ trợ.
+- Panel (mục 5) cập nhật hướng dẫn theo nút Lưu đè mới.
+--------------------------------------------------------
+v1.3.4 — 08/12/2026 (bổ sung bảng sửa lớp phủ động còn thiếu ở bản mới)
+--------------------------------------------------------
+- Bổ sung file bang-dieu-khien.html (lấy từ bản SeedVC v2.1 — file này có từ v2.1 nhưng chưa từng có trên repo OpenVoice): mở bằng trình duyệt, chỉnh chữ chạy/dòng tin/tốc độ, xem trước trực tiếp rồi tải overlay.html mới về chép đè. Panel có thêm mục 5 "Sửa lớp phủ động" với nút "Mở bảng sửa lớp phủ"; khi bấm Cài đặt, panel tự copy bang-dieu-khien.html về C:\OBS-AntiReplay\ cùng 4 file scene. Workflow copy file này vào dist/, .iss cài về cạnh exe.
+- overlay.html đổi sang kiểu nối vòng liền mạch v2.1 (lặp đúng 2 lần, -50%) cho khớp đúng với file bang-dieu-khien.html sinh ra — nội dung mặc định không đổi.
+--------------------------------------------------------
+v1.3.3 — 08/12/2026 (fix lặp ở mốc 12 tiếng + bổ sung đủ 4 file scene OBS)
+--------------------------------------------------------
+- OBS script: mỗi đoạn 60 giây được biến đổi cao độ/khẩu độ RIÊNG bằng rubberband (±0,5–1,0 / ±0,3–0,7 bán âm, xác định theo pattern nên trộn lại giống nhau, giữ nguyên thời lượng) — trước đây chỉ đổi giọng + nhóm cao độ nên cùng 1 vị trí timeline chỉ có 3*N bản âm thanh, mô phỏng N=10: sau 24 vòng (12 tiếng) ~30% đoạn trùng y hệt vòng cũ, TikTok vẫn nhận ra dù pattern cả file chưa lặp. Worker thêm mẫu mới trong lúc live KHÔNG còn reset hash pattern đã dùng (chỉ nối đuôi cap thì giữ nguyên, đổi tên/cao độ hoặc bớt mẫu cũ mới reset).
+- Đủ 4 file scene OBS (chong-phat-lap.shader, overlay.html, grain.html, interstitial.html) đã có từ v1.3.2: workflow copy vào dist/, .iss cài về cạnh exe, panel tự copy về C:\OBS-AntiReplay\ khi bấm Cài đặt.
+--------------------------------------------------------
+v1.3.2 — 07/12/2026 (kèm đủ 4 file scene bị thiếu sau khi bấm Cài đặt lại)
+--------------------------------------------------------
+- Bộ cài kèm đủ 4 file scene OBS trỏ tới (chong-phat-lap.shader, overlay.html, grain.html, interstitial.html): workflow copy vào dist/, .iss cài về cạnh exe, panel tự copy về C:\OBS-AntiReplay\ khi bấm Cài đặt (mỗi file log 1 dòng; thiếu file trong bộ cài chỉ cảnh báo, không dừng cài đặt).
+--------------------------------------------------------
+v1.3.1 — 07/12/2026 (File worker chỉ làm mẫu + tắt mux sẵn + trộn just-in-time, phương án B)
+--------------------------------------------------------
+- OBS script: vòng đầu là bản trộn #1 (đen tới khi sẵn sàng, không bao giờ phát bản thuần); nạp script xóa mọi video-cam-v*.mp4; trộn lỗi chỉ thử lại, video hết mà chưa có bản trộn thì giữ nguyên (không phát lại bản cũ); chữ ký video ổn định khi copy lại (kích thước + thời lượng + sha1 1MB đầu) nên video dùng lại nhiều lần không lặp pattern qua các phiên (lần chạy đầu sau cập nhật reset pattern 1 lần do đổi định dạng chữ ký).
+- Worker: mặc định KHÔNG mux (thêm cờ --mux để bật lại, tối đa --mux-truoc N, mặc định 3); mux bù trong finally cũng chỉ chạy khi bật --mux.
+- Panel: checkbox "Ghép tiếng vào video" mặc định BỎ tick (tick thì truyền --mux); nút "Khôi phục scene Mux" chỉ sửa cấu trúc scene (xóa Audio Giong, bỏ Render Delay, Sync Offset về 0), không trỏ Video Cam sang file thuần hay file mix cũ; mở OBS rồi nạp lại script để script chuẩn bị bản trộn mới rồi tự trỏ vào đó.
+--------------------------------------------------------
+v1.3.0 — 07/12/2026 (gom hết lỗi worker còn lại từ bản phân tích code: S1/S2/S3/S4, M1–M10, N2/N5/N6/M8; cao độ [0, +1, -1], 20 mẫu = 61 bản)
+--------------------------------------------------------
+- Dịch cao độ lỗi thì BỎ SỐ đó (M3): trả None, retry 1 lần rồi bỏ qua số, ghi cap vào cap_loi trong state để không dùng lại mù — KHÔNG dùng mẫu gốc pitch 0 thay thế như trước (làm trùng vân tay với bản pitch-0 cùng mẫu). Lỗi convert thường thì KHÔNG ăn số (M10): giữ next_number để lần chạy sau thử lại đúng cap, dừng đợt chạy này.
+- State ghi kiểu atomic + validate khi đọc (S2): ghi file tạm + flush/fsync + os.replace (có thử lại); đọc hỏng/sai kiểu thì log CANH BÁO rõ trường nào rồi dùng mặc định. State mất dấu video mà da-doi/ có file lệch độ dài thì DỪNG worker (không bỏ qua mù, không xóa tự động).
+- Worker tự tạo v01 (S3): chưa có thì copy giong-goc.wav; đã có thì kiểm tra độ dài ≈ giong gốc; KHÔNG bao giờ ghi đè v01. Tổng kết đếm file thật.
+- Kiểm tra ổ trước mỗi bản convert (cần ≥200MB) và mỗi lần mux (video + 2GB) (S1); hết đĩa thì log LOI và DỪNG worker thay vì cảnh báo rồi chạy tiếp.
+- File tạm .tam.wav/.pcm.wav (S4): xóa trong finally ở mọi đường lỗi (dịch cao độ, cân lip-sync, convert); loại khỏi cả 3 bộ lọc đếm file; dọn khi khởi động batch.
+- Thử lại hệ thống (M7): helper thu_lai(fn, lan=3, cho=1s) cho mọi os.replace/os.remove (kể cả ghi state).
+- Cache pitch-shift kèm sidecar JSON (M2): size + mtime + độ dài + sha1 mẫu gốc lúc dịch; cache v1.2.6 không sidecar thì dịch lại 1 lần. Cache target_se thêm hash 1MB đầu file.
+- Sắp mẫu theo stem (M1): kb14.wav trước kb14(1).wav; kb01/kb1 cùng khóa số, khóa phụ tên đầy đủ; cảnh báo khi 2 mẫu cùng nội dung (so hash).
+- Ngưỡng lip-sync theo lệch cuối file (M4): |lệch đầu| + |hệ số-1| × độ dài < 0,05s thì bỏ qua; hệ số chỉ cho ±1%, vượt thì báo lỗi thay vì cắt/đệm.
+- Đóng băng danh sách cap (M6): lưu cap_danh_sach vào state lần chạy đầu; resume dùng đúng danh sách đó; mẫu thêm sau chỉ có hiệu lực ở batch mới (xóa trang-thai.json rồi chạy lại).
+- Cân lại bản cũ khi resume (M5): bản cũ hơn worker hoặc --can-lai thì cân 1 lần rồi ghi nhớ vào da_can.
+- Ghép bù mux trong finally (M9): chạy cả khi 3 lỗi liên tiếp hoặc return sớm (trừ Ctrl+C); kiểm tra wav hợp lệ ≥1 giây trước khi mux; --mux-truoc 0 thì dọn mux hết hạn; đếm file mux 1 lần/vòng.
+- Khóa + kẹp tham số + timeout (N2/N5/N6/M8): lockfile worker.lock (pid, dọn lock cũ nếu pid đã chết); kẹp tau 0.0–0.5, mux-truoc ≥ 0, doan-giay 30–600; conv.convert() chạy trong thread + timeout 5× độ dài đoạn (tối thiểu 600 giây); log traceback + argv ffmpeg khi lỗi.
+--------------------------------------------------------
+v1.2.6 — 07/12/2026 (ghép bù mux khi chạy lại sau batch đủ; tách video kiểm tra ổ trống + hỏi xác nhận trước khi xóa phiên cũ; BỎ mức cao độ +2/-2 → [0, +1, -1], 20 mẫu = 61 bản)
+--------------------------------------------------------
+- Chạy lại worker sau batch --khong-mux: next_number (102) > giới hạn (101) nên vòng lặp chính không chạy, nhánh ghép-bù mux trong vòng lặp không bao giờ tới — da-mux/ vẫn trống, nút 'Khôi phục scene Mux' báo lỗi. Từ v1.2.6, sau vòng lặp worker quét các file wav đã có theo thứ tự số và ghép trước tối đa 3 file mux (v01–v03), các bản sau OBS ghép dần khi live.
+- Tách video (thêm 07/12/2026): đổi tên file .tam sang file thật thử lại tối đa 3 lần (cách 2 giây) và kiểm tra lại OBS ngay trước khi đổi tên — sửa lỗi WinError 32 ngày 06/12 trên máy GTX 1050 Ti (file đích bị giữ nên đổi tên thất bại dù kiểm tra OBS đầu hàm đã qua).
+- Tách video thất bại không rõ nguyên nhân + ổ đầy (thêm 07/12/2026, máy Admin): tách video kiểm tra ổ trống TRƯỚC khi copy — cần ít nhất 2 lần file nguồn + 512 MB dự phòng (công thức: file nguồn × 2 + 512 MB; vd file 4 GB cần 8,5 GB trống), thiếu thì dừng sớm và báo rõ "còn X GB, cần Y GB". Log ghi rõ lỗi ffmpeg mỗi lần thất bại (tên bước + mã lỗi + 500 ký tự cuối stderr) thay vì chỉ báo "thất bại" — phân biệt được hết đĩa ("No space left on device"), file bị khóa ("Permission denied"), codec không copy được. Worker/muxer/OBS cũng kiểm tra ổ trước khi ghép mux (cần ~1 lần file video + 500 MB), thiếu thì bỏ qua bản đó và báo rõ.
+- Dọn sạch phiên cũ khi đổi video (thêm 07/12/2026): tách video mới XÓA HẲN dữ liệu video trước (bản giọng đã đổi, file mux trong da-mux, thư mục backup da-doi-cu-*, trạng thái worker) thay vì chuyển vào backup — backup mỗi phiên 1 thư mục là nguyên nhân ổ đầy dần. Hỏi xác nhận TRƯỚC khi tách (không còn hỏi sau khi tách xong). Mẫu giọng trong mau-giong được giữ nguyên; file dịch cao độ trong _tam cũng giữ (chỉ xóa đoạn audio nguồn doan-ov-*.wav). Worker khi phát hiện đổi video cũng xóa hẳn thay vì backup, và xóa cả file mux cũ hơn video hiện tại khi mất dấu .video-goc.txt; xóa thất bại (OBS đang mở giữ file) thì log rõ tên file. Video Cam trong scene tự trỏ về video-cam.mp4 mới sau khi tách; worker chạy xong tự khôi phục scene sang mux mới nhất (chỉ khi OBS không mở, không tự mở OBS); script OBS khi nạp cũng tự xóa mux cũ hơn video hiện tại và trỏ Video Cam sang mux mới nhất còn hạn.
+- ffmpeg treo (thêm 07/12/2026): panel theo dõi PID ffmpeg do mình khởi chạy (tách video) + nút "Dừng ffmpeg" ở bước 2 — chỉ giết PID của mình, KHÔNG giết ffmpeg của CapCut/app khác; ffmpeg tách video quá 30 phút tự dừng. Script OBS: mux nền quá 30 phút tự dừng (terminate rồi kill); muxer dự phòng có timeout 1800 giây.
+- BỎ mức cao độ +2/-2 (thêm 07/12/2026, quyết định của user — vụ giọng hụt hơi): DICH_CAO_DO = [0, +1, -1] — 1 mẫu = 3 cặp (v01 + 3), 20 mẫu = 61 bản (trước là 101 bản với 5 mức); muốn ~100 bản cần 33 mẫu. KHÔNG thêm mức lẻ 0,1 nấc: tên file cache dùng %+d nên 0,1…0,9 đều thành dich+0.wav, đè nhau, trùng vân tay; 0,1 nấc chỉ dịch 0,58% tần số, nhiều khả năng không đổi vân tay.
+--------------------------------------------------------
+v1.2.5 — 04/12/2026 (sửa 4 lỗi ở đoạn nhận mẫu giọng; không đổi mức cao độ)
+--------------------------------------------------------
+- Panel hết đếm trùng mẫu giọng: sau khi worker đổi .m4a→.wav, thư mục mau-giong có cả 2 định dạng của cùng 1 giọng (21 .m4a + 21 .wav = 42 file) — panel đếm cả 2 nên báo 42 mẫu, tổng 211 bản thay vì 106. Giờ panel đếm theo gốc tên riêng biệt (ưu tiên tên .wav), tổng về 1 + 21×5 = 106, khớp với worker.
+- Mẫu giọng xếp theo số tự nhiên (1, 2, ... 10 thay vì 1, 10, 11, 2...) ở cả panel và worker — từ v1.2.5 bản mới chạy theo thứ tự số: v02 = mẫu 1, v03 = mẫu 2... Các file da-doi đã đổi giữ nguyên số, worker chọn cặp chưa dùng theo (tên file, cao độ) nên không lặp cặp.
+- File mẫu đã dịch cao độ trong _tam được kiểm tra hạn với mẫu gốc: thay mẫu cùng tên thì dịch lại, không dùng giọng cũ cho các bản +1/-1/+2/-2.
+- File .tam.wav dở dang (đổi mẫu bị ngắt giữa chừng) không còn tính là mẫu — worker xóa file tồn đọng lúc bắt đầu đổi mẫu, panel và worker đều loại tên chứa ".tam." khỏi danh sách mẫu.
+- Không đổi mức cao độ (0, +1, -1, +2, -2) — vụ giọng hụt hơi xử lý sau.
+
+v1.2.4 — 04/12/2026 (tự dọn file mux cũ khi đổi video + nút khôi phục scene dùng bản mux thấp nhất)
+--------------------------------------------------------
+- Đổi video-cam.mp4 rồi chạy worker: worker tự phát hiện video gốc đã đổi (kích thước + ngày sửa, lưu dấu ở da-mux/.video-goc.txt) và xóa hết file mux cũ trong da-mux, file mux mới ghép lại từ video mới — mở OBS không còn hiện video cũ. Từng file mux cũ cũng được kiểm tra hạn khi ghép (mới hơn cả wav và video gốc mới giữ lại) — worker, script OBS và muxer dự phòng đều vậy.
+- Nút 'Khôi phục scene Mux' không còn bắt buộc video-cam-v01.mp4 (worker không bao giờ tạo file này vì v01 là giọng gốc): giờ dùng bản mux thấp nhất đang có trong da-mux; chỉ báo lỗi khi chưa có file mux nào.
+
+v1.2.3 — 02/12/2026 (nút 'Cài ffmpeg' thật ở bước 1)
+--------------------------------------------------------
+- Nút 'Cài ffmpeg' ở bước 1 (máy mới chưa có ffmpeg): cài bằng winget,
+  LUÔN chỉ dùng nguồn winget (--source winget) để tránh lỗi chứng chỉ
+  msstore 0x8a15005e gặp trên máy mới ngày 02/12/2026. Trước đây bước
+  cài đặt KHÔNG cài ffmpeg, mà dòng lỗi ở bước tách video lại chỉ tới
+  nút 'Cài ffmpeg (nếu thiếu)' không có thật — máy mới nào cũng kẹt ở
+  đây. Giờ 'Cài đặt ngay' / 'Cài tất cả còn thiếu' cũng cài ffmpeg
+  nếu thiếu, và dòng lỗi trỏ đúng nút 'Cài ffmpeg' ở bước 1.
+- Cài tay nếu winget vẫn lỗi: tải ffmpeg-release-essentials.zip từ
+  gyan.dev/ffmpeg/builds/ (đã kiểm tra còn sống ngày 02/12, bản mới
+  nhất 30/11/2026), giải nén, thêm thư mục bin vào PATH, mở lại app.
+
+Thanh.ngvt — OpenVoice — Lịch sử phiên bản
+========================================
+
+v1.2.2 — 29/11/2026 (nút cài Python cho OBS + nhận diện Nguyễn Văn Thành)
+--------------------------------------------------------
+- Nút 'Cài Python cho OBS' ở bước 1 (máy mới chưa có Python cho OBS):
+  kiểm tra Python 3.11 đã có chưa (có thì chỉ trỏ OBS tới nó), chưa có
+  thì tải installer Python 3.11.9 từ python.org rồi cài im lặng
+  (PrependPath=0 — không xáo PATH của Python 3.10/3.14 sẵn có), xong tự
+  ghi global.ini của OBS ([Python] Path64bit=...) sau khi tắt OBS.
+  OBS 30+ chỉ nhận đúng Python 3.11 — bản 3.10/3.14 không dùng được.
+- Ô link copy được ở bước 1: link tải Python 3.11 + nút 'Sao chép link'
+  để cài tay nếu cần (flet 1.1.2 không có page.set_clipboard nên app
+  copy bằng PowerShell Set-Clipboard như nút sao chép nhật ký).
+- Nhận diện mới: ảnh đại diện Nguyễn Văn Thành (bo tròn, viền vàng
+  #FFC107) ở đầu bảng + dòng 'Nguyễn Văn Thành • WinEcom'; icon của
+  exe và bộ cài làm từ ảnh đại diện (nền vàng, đủ size 16/32/48/256).
+
+v1.2.1 — 29/11/2026 (nút khôi phục scene Mux + nút tự kiểm tra & sửa lỗi cài đặt)
+--------------------------------------------------------
+- Nút 'Khôi phục scene Mux' ở bước 4: tự chuyển Scene Collection OBS
+  sang bản mux 1 nguồn — tắt OBS, sửa tại chỗ (Video Cam ->
+  da-mux/video-cam-v01.mp4, xóa Audio Giong, bỏ filter Render Delay,
+  Sync Offset về 0), giữ nguyên các nguồn riêng của bạn, rồi mở lại
+  OBS đúng bộ scene. Chưa có bộ scene nào thì chép nguyên bộ scene
+  Mux kèm theo app. Còn 1 việc tay duy nhất: thêm script mux trong
+  Tools -> Scripts của OBS.
+- Nút 'Tự kiểm tra & sửa lỗi cài đặt' ở bước 1: chẩn đoán lỗi torch
+  như chẩn đoán của bản Seed-VC (đọc Import Table của fbgemm.dll,
+  thử nạp từng DLL) rồi tự sửa — xóa thư mục ~orch hỏng, nâng torch
+  2.4.0 -> 2.4.1 (wheel 2.4.0 thiếu libomp140.x86_64.dll gây lỗi
+  WinError 126 đã gặp trên máy GTX 1060 tối 29/11), cài lại VC++
+  Redistributable nếu thiếu DLL hệ thống, hạ numpy 2.x về 1.26.4.
+- Bước 1 'Cài đặt ngay' giờ cài luôn torch 2.4.1 thay vì 2.4.0.
+- Bộ cài kèm thêm file scene Mux (TikTok Chong Phat Lap + Doi Giong
+  (Mux).json) để bước 1 copy vào thư mục cài đặt.
+
+v1.2.0 — 29/11/2026 (tự ghép mux 1 nguồn sau mỗi bản — hết lệch do 2 nguồn khởi động riêng)
+--------------------------------------------------------
+- Worker tự ghép tiếng vào video sau mỗi bản xong: giong-vXX.wav +
+  video-cam.mp4 -> da-mux/video-cam-vXX.mp4 (video copy nguyên
+  -c:v copy, chỉ encode tiếng AAC 128k, ~1-2 phút/bản). OBS chỉ
+  chạy 1 nguồn duy nhất nên hình + tiếng đồng bộ theo timestamp,
+  hết lệch do Video Cam câm + Audio Giong khởi động riêng nhau
+  mỗi vòng. Bản đã có sẵn cũng được ghép bù khi worker chạy lại.
+  Ghep lỗi chỉ cảnh báo, không làm hỏng bản wav. Tắt bằng ô tick
+  'Ghép tiếng vào video' ở bước 3 panel (--khong-mux).
+- Kèm theo trong bộ cài: script OBS mới
+  obs-doi-video-mux-khi-het-video.py (đổi file video mỗi vòng,
+  xáo trộn như cũ, tự xóa file mux cũ chỉ giữ 2 file ~4GB),
+  mux-giong-vao-video.py (chương trình muxer chạy riêng, dự
+  phòng khi cần ghép lại tay) và HUONG-DAN-mux.md.
+- Muốn dùng bản mux: gỡ script cũ ra, xóa nguồn Audio Giong,
+  trả Render Delay / Sync Offset về 0, thêm script mux mới
+  (xem HUONG-DAN-mux.md). Chưa đổi scene tự động — vẫn làm tay
+  1 lần theo hướng dẫn.
+- Đổi số phiên bản đủ 4 chỗ (panel + worker + workflow + .iss).
+
+v1.1.3 — 28/11/2026 (sửa lỗi đếm mẫu giọng — .m4a/.mp3 được chấp nhận)
+--------------------------------------------------------
+- Sửa lỗi chặn chạy worker: các chỗ kiểm tra mẫu giọng (panel +
+  worker --kiem-tra) chỉ đếm file .wav nên báo 'thư mục mau-giong
+  trống' dù đã thêm mẫu .m4a/.mp3. Giờ đếm cả .wav/.mp3/.mp4/
+  .m4a/.aac/.ogg — đúng với những gì worker chấp nhận (worker tự
+  đổi mẫu sang .wav 24kHz bằng ffmpeg khi chạy). Số bản đổi dự
+  kiến, dòng trạng thái 'Mẫu giọng: X file' và danh sách mẫu trong
+  panel cũng đếm đúng.
+
+v1.1.2 — 27/11/2026 (cắt chồng 50ms rồi crossfade — hết lệch từ gốc)
+--------------------------------------------------------
+- Sửa gốc rễ lỗi lệch khẩu hình: từ v1.1.2 các đoạn cắt CHỒNG
+  nhau 50ms ở mỗi mối nối (25ms trước ranh + 25ms sau ranh) nên
+  crossfade trộn CÙNG một đoạn audio, tổng độ dài ra đúng bằng
+  file gốc — không còn ngắn dần 50ms/mối như cắt ranh giới chính
+  xác ở v1.1.1 trở về trước. Tự cân khớp (v1.1.1) vẫn chạy sau
+  mỗi bản để phòng lệch dư. Vẫn tách đoạn 120 giây (bộ nhớ:
+  convert() của OpenVoice gốc nạp cả file một lần, card 6GB
+  chạy cả file dài một lần dễ hết VRAM).
+- Đổi số phiên bản đủ 4 chỗ (panel + worker + workflow + .iss).
+
+v1.1.1 — 27/11/2026 (tự cân khớp khẩu hình sau mỗi bản)
+--------------------------------------------------------
+- Sửa lỗi lệch khẩu hình: worker tưởng OpenVoice giữ nguyên thời
+  lượng nên không cân khớp sau mỗi bản — SAI: nối crossfade 50ms
+  mỗi mối nối làm file ngắn dần (0,45 giây với file 19,5 phút),
+  bản đổi lệch dần về cuối video. Từ v1.1.1 worker TỰ CÂN KHỚP
+  sau mỗi bản xong (giống Seed-VC từ v2.6): đo lệch điểm bắt đầu
+  + tỉ lệ dài/ngắn so với giong-goc.wav rồi kéo giãn bằng atempo
+  (giới hạn ±3%); cân thất bại chỉ cảnh báo, giữ nguyên bản. Tắt
+  bằng cờ --khong-can-khop.
+- Nút "Cân khớp khẩu hình (bản đã đổi)" chỉ còn dùng cho bản cũ
+  làm từ v1.1.0 trở về trước.
+- Đổi số phiên bản đủ 4 chỗ (panel + worker + workflow + .iss);
+  workflow lấy mọi tên file từ APP_VERSION nên không còn sót
+  hardcode (bài học run #12).
+
+v1.1.0 — 27/11/2026 (bản hoàn thiện OpenVoice-only + đếm bản động)
+---------------------------------------------------------------
+- Số bản KHÔNG còn cố định 99: worker làm đúng số cặp (mẫu giọng ×
+  cao độ) chưa dùng — 10 mẫu = 50 bản, 21 mẫu = 105 bản, mỗi bản 1
+  vân tay khác nhau. Worker ghi các cặp đã dùng vào trang-thai.json
+  ("da_dung"); state cũ chưa có thì khởi tạo từ worker.log (log là
+  nguồn duy nhất biết cặp cũ dùng gì). Thêm mẫu giọng giữa chừng
+  vẫn không lặp cặp cũ; đổi video mới thì cặp được dùng lại từ đầu.
+  Tắt đổi cao độ (--khong-doi-cao-do) thì mỗi mẫu chỉ 1 bản.
+- Thêm BƯỚC 2 tách video vào panel (port từ app chính): Chọn video
+  thật → Tách video (ffprobe kiểm tra, ffmpeg -c:v copy rồi fallback
+  libx264 CRF 20, tách audio pcm_s16le, kiểm tra lệch thời lượng,
+  chuyển bản cũ vào da-doi-cu-..., đặt v01, sửa scene OBS về v01,
+  chặn khi OBS đang mở). Panel giờ đứng một mình, không cần app
+  Thanh.ngvt chính để tách video nữa. Các bước cũ dời số: mẫu giọng
+  + worker → bước 3, nghe thử + OBS → bước 4.
+- Đổi số phiên bản đủ 4 chỗ (panel + worker + workflow + .iss).
+
+v1.0.3 — 27/11/2026 (sửa lỗi nạp model: enable_watermark)
+--------------------------------------------------------
+- Worker lỗi ngay khi nạp model trên máy 3050:
+  "OpenVoiceBaseClass.__init__() got an unexpected keyword
+  argument 'enable_watermark'". Nguyên nhân: ToneColorConverter
+  chuyển hết **kwargs lên lớp cha, lớp cha không nhận kwarg này
+  nên lỗi TypeError — không bao giờ truyền enable_watermark vào
+  constructor được (kiểm tra ngày 26/11 của tôi đã bỏ sót dòng
+  super().__init__). Sửa: khởi tạo không kwarg, chặn gói wavmark
+  bằng module giả (khỏi tải model watermark từ Hugging Face),
+  xong gạt watermark_model = None — convert() trả âm thanh
+  nguyên vẹn khi watermark_model is None. Watermark vẫn TẮT.
+- Đổi số phiên bản đủ 4 chỗ (panel + worker + workflow + .iss).
+
+v1.0.2 — 27/11/2026 (sửa lỗi clone repo)
+------------------------------------------
+- Bước 1 lỗi 100% ở máy 3050: makedirs tạo sẵn thư mục con
+  C:\openvoice\checkpoints_v2\converter TRƯỚC khi git clone nên
+  C:\openvoice không rỗng, git từ chối clone; bản cũ đổi tên thư
+  mục lỗi rồi bảo bấm lại nhưng lần sau lại tạo lại thư mục con
+  nên lỗi y hệt. Sửa: KHÔNG tạo CHECKPOINT_DIR trước khi clone
+  (tạo ngay trước khi tải checkpoint); trước khi clone, panel tự
+  dọn sạch thư mục C:\openvoice cũ (clone dở) rồi mới clone, dọn
+  không được thì báo xóa tay thay vì bảo bấm lại vô ích.
+- Worker không đổi code (chỉ đổi số phiên bản cho khớp bảng).
+
+v1.0.1 — 27/11/2026 (chạy được trên GTX 1060)
+----------------------------------------------
+- Bước 1 tự sửa 2 bẫy đã gặp trên máy 3050: torch bản CPU (không có
+  CUDA) thì cài lại torch 2.4.0 CUDA 12.1 (torchvision/torchaudio
+  0.19.0/2.4.0, --extra-index-url cu121); numpy 2.x thì hạ về 1.26.4.
+  Vẫn không có CUDA sau khi cài thì báo cập nhật driver NVIDIA.
+- VRAM < 4 GB (GTX 1060 3GB): đoạn convert tự giảm 120 giây còn
+  60 giây để tránh hết VRAM; card GTX 10/16 chạy FP32 (OpenVoice
+  không dùng FP16, không cần tensor cores) nên không cần chỉnh gì.
+- Bảng tài nguyên hiện thêm VRAM của card (vd "GTX 1060 3GB
+  (3,0 GB VRAM)").
+- Worker không đổi code (chỉ đổi số phiên bản cho khớp bảng).
+
+v1.0.0 — 26/11/2026 (bản đầu tiên)
+----------------------------------
+- Bảng điều khiển Flet 1.1.2 riêng cho worker đổi giọng OpenVoice V2
+  (worker-doi-giong-openvoice.py v1.0.0) — không động vào app Thanh.ngvt
+  chính hay worker Seed-VC.
+- Bước 1 "Cài đặt ngay": git clone repo myshell-ai/OpenVoice về
+  C:\openvoice; pip install --no-deps -e (KHÔNG kéo faster-whisper /
+  av / gradio / MeloTTS — các gói đó hỏng hoặc thừa); cài các gói nhỏ
+  librosa, soundfile, eng_to_ipa, inflect, unidecode, pypinyin, cn2an,
+  jieba; tải checkpoint V2 (config.json + checkpoint.pth ~125 MB) từ
+  Hugging Face myshell-ai/OpenVoiceV2 — link S3 gốc trong docs
+  OpenVoice đã chết nên KHÔNG dùng S3; copy worker vào
+  C:\OBS-AntiReplay\audio-doi-giong\ (backup bản cũ .bak-<giờ>);
+  cuối bước tự chạy worker --kiem-tra, thành công = 9/9 mục đạt.
+- Bước 2: thêm mẫu giọng (copy nguyên dạng, worker tự đổi sang .wav);
+  thanh trượt tau 0,1–0,7 (mặc định 0,3); tick "Không đổi cao độ"
+  (mặc định TẮT = có đổi cao độ mỗi vòng); tick "Dùng 1 lần"
+  (file dung-1-lan.txt, giống app chính); các nút Kiểm tra OpenVoice,
+  Test OpenVoice 30 giây, Chạy Worker đổi giọng, Dừng Worker (taskkill
+  /F /T /PID), Cân khớp khẩu hình (bản đã đổi); thanh tiến độ TIEN_DO
+  % + ETA đọc từ worker.log mỗi 5 giây; dòng "Bản mới nhất: vXX —
+  xong sau X phút (RTF Y)".
+- Bước 3: Nghe thử bản v02 (hoặc bản mới nhất nếu chưa có v02) bằng
+  trình phát mặc định; Mở OBS với Scene Collection
+  "TikTok Chong Phat Lap + Doi Giong" (chung với app chính).
+- Bảng tài nguyên 5 hàng: Python 3.10, Torch + CUDA, FFmpeg, Repo
+  OpenVoice, Checkpoint V2 + nút "Cài tất cả còn thiếu".
+- Không có ô nhập API key / link / endpoint. Không có chế độ nhanh
+  (OpenVoice không dùng khuếch tán nên --che-do-nhanh không có tác dụng).
+- Lưu ý chất lượng: OpenVoice đo được THẤP HƠN Seed-VC (SECS 0,755 so
+  với 0,868; WER 15,5% so với 12,0%) — bản này đổi tốc độ lấy chất
+  lượng. Nghe thử v02 trước khi chạy cả batch.

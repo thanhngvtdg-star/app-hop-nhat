@@ -1,0 +1,17 @@
+# Ban chep loi mau tu file audio 56,31 giay (ASR Whisper small).
+# SUA text o day neu ASR nghe sai (ten san pham, so tien...) roi luu lai.
+# Moi dong 1 doan, GIU NGUYEN moc [bat dau -> ket thuc] o dau dong.
+[0.00 -> 2.66] Đi làm cả ngày gửi con trong người giúp việc chăm nhá,
+[3.02 -> 5.60] mình thì dạng giò uống 3-4 loại vi trất riêng lệ,
+[5.92 -> 9.20] mà tối về thì thấy lọ còn nguyên, lọ thì dùng sai liều ạ.
+[9.72 -> 15.04] Người chăm trẻ thì thường hay mận dộn rất nhiều việc, mà bảo đông đến linh kỉnh, từng giò từng lọ
+[15.04 -> 16.82] như thế thì rất là nhầm lất các mẹ.
+[17.66 -> 24.12] Và cái bí quyết nhàn cả đôi đường của mình đó chính là trai Siro-Kansio-Met-Mk7 nhập khẩu nguyên hộp tự ý này nhá.
+[24.82 -> 27.44] Tất cả các dương trất Kansi-Vinang, D3,
+[27.80 -> 31.18] K2 và Mk7 và kém thì đều gom hết vào một trai này nhá.
+[32.18 -> 37.00] Có sân cúp đông chia vạc cực kỳ gió nhá, và mọi người chỉ cần giọt đúng người mưu và đưa cho bệ uống là xong rồi,
+[37.24 -> 38.84] không cần phải linh kỉnh hay gì đâu bọi người ạ.
+[39.26 -> 42.66] Cái Siro này thì mình thấy nó có vị cam dịu ngọt mà con này còn thích,
+[43.02 -> 47.58] mà con toàn tự giác đòi uống thôi nha, không còn phải gọi là hó hết gì đâu bọi người nha.
+[48.46 -> 51.34] Mẹ đi làm xa nhà thì cũng hoàn toàn yên tâm luôn mọi người nhá.
+[51.34 -> 55.56] Và để xan được em này thì bầu ngay ơi, nhấn ngay rõ hàng gốc trả để mọi người dinh được cho em nha.

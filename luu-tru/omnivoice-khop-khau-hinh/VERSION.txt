@@ -1,0 +1,28 @@
+omnivoice-khop-khau-hinh-0.5 — 11/12/2026
+Bang doan da chep loi + text da sua tu luu vao lam-viec/doan-da-chep.json,
+tat/mo lai giao dien (ke ca khi phai khoi dong lai vi loi) la bang doan
+tu khoi phuc, khong phai chep loi lai. Giong mau da chon cung duoc nho.
+Ban 0.3: tu mux video-khop.mp4 + sua loi WinError 32 khi chep loi video
+va loi thieu module triton khi nap model GPU tren Windows.
+
+omnivoice-khop-khau-hinh-0.3 — 11/12/2026
+Giao dien tu ghep tieng moi vao video goc: doc + ghep xong la co
+video-khop.mp4 (hinh giu nguyen -c:v copy, chi thay tieng) xem va
+tai ngay tren giao dien, khong phai mux tay. File goc chi co tieng
+thi van xuat audio-khop.wav nhu cu. Ban 0.2 them tu cai PyTorch
+CUDA khi may chua nhan GPU.
+
+omnivoice-khop-khau-hinh-0.2 — 11/12/2026
+Them giao dien web cuc bo (giao-dien.bat -> http://127.0.0.1:8765):
+cho video vao, chep loi + sua text tren bang, tao 8 giong mau de nghe
+chon (uu tien giong nu) hoac clone giong tu file mau 3-10 giay, khoa
+1 giong duy nhat cho toan bo doan, doc + ghep khop khau hinh, nghe/tai
+ket qua ngay tren giao dien. Giong mau da tao duoc luu lai dung tiep.
+
+v0.1 (11/12/2026): pipeline 3 buoc dong lenh. Chay that tren may Dat:
+14/14 doan, lech toi da 0,04s, tong dung 56,31s. Loi v0.1: giong tu
+dong moi doan 1 giong khac nhau - v0.2 khoa 1 giong.
+
+v0.5: tab Clone co nut 'Chep loi mau tu dong' (Whisper chep loi file
+mau, dien san vao o loi thoai de sua lai), chua co loi thoai thi giao
+dien canh bao ngay thay vi bao loi o nhat ky.
