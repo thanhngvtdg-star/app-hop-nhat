@@ -375,6 +375,14 @@ class TestCoreLogic(unittest.TestCase):
                 else:
                     os.environ[k] = old
 
+    def test_overlay_control_panel_bundled(self):
+        html_path = os.path.join(APP_ROOT, "obs", "bang-dieu-khien.html")
+        self.assertTrue(os.path.isfile(html_path))
+        with open(html_path, encoding="utf-8") as f:
+            txt = f.read()
+        self.assertIn("OVERLAY_TEMPLATE", txt)
+        self.assertIn("overlay.html", txt)
+
 
 if __name__ == "__main__":
     unittest.main()

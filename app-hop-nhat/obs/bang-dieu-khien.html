@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<title>Bảng Điều Khiển Overlay TikTok Live</title>
+<style>
+  * { box-sizing:border-box; }
+  body { font-family: Arial, Helvetica, sans-serif; background:#1e1e2e; color:#eee;
+         margin:0; padding:24px; }
+  h1 { font-size:22px; margin:0 0 4px; }
+  .sub { color:#aaa; font-size:13px; margin-bottom:20px; }
+  .layout { display:flex; gap:24px; align-items:flex-start; flex-wrap:wrap; }
+  .panel { background:#2a2a3d; border-radius:12px; padding:20px; width:520px; }
+  .field { margin-bottom:18px; }
+  label { display:block; font-weight:bold; margin-bottom:6px; font-size:14px; }
+  label small { font-weight:normal; color:#aaa; }
+  textarea, input[type=text] { width:100%; background:#17171f; color:#eee;
+    border:1px solid #444; border-radius:8px; padding:10px; font-size:14px; }
+  textarea { height:76px; resize:vertical; }
+  input[type=range] { width:100%; }
+  .val { color:#ffe45e; font-weight:bold; }
+  .line-row { display:flex; gap:8px; margin-bottom:8px; }
+  .line-row input { flex:1; }
+  button { cursor:pointer; border:none; border-radius:8px; padding:10px 16px;
+           font-size:14px; font-weight:bold; }
+  .btn-add { background:#3a3a55; color:#fff; width:100%; margin-top:4px; }
+  .btn-del { background:#5a2a2a; color:#fff; padding:10px 12px; }
+  .btn-save { background:#2e9e5b; color:#fff; font-size:16px; padding:14px;
+              width:100%; margin-top:8px; }
+  .btn-save:hover { background:#37b86a; }
+  .btn-save2 { background:#3a3a55; color:#fff; font-size:14px; padding:12px;
+               width:100%; margin-top:8px; }
+  .folder-row { display:flex; gap:8px; align-items:center; }
+  #f-thumuc { flex:1; background:#17171f; border:1px solid #444; border-radius:8px;
+              padding:10px; font-size:14px; overflow:hidden; text-overflow:ellipsis;
+              white-space:nowrap; }
+  .btn-folder { background:#8a6d00; color:#fff; padding:10px 14px; white-space:nowrap; }
+  .folder-status { font-size:12px; color:#aaa; margin-top:6px; line-height:1.5; }
+  #st-luu { font-size:13px; margin-top:10px; line-height:1.6; min-height:20px; }
+  #st-luu.ok { color:#7be495; }
+  #st-luu.loi { color:#ff9a9a; }
+  .hint { background:#2a2a3d; border-radius:12px; padding:16px 20px; margin-top:20px;
+          font-size:13px; color:#bbb; line-height:1.7; max-width:1064px; }
+  .hint b { color:#fff; }
+  /* ---- Khung xem trước ---- */
+  .preview-box { background:#2a2a3d; border-radius:12px; padding:20px; }
+  .preview-box h2 { font-size:16px; margin:0 0 12px; }
+  #pv { width:270px; height:480px; background:#222; border-radius:8px; overflow:hidden;
+        position:relative; }
+  #pv .topbar { position:absolute; top:9px; left:9px; display:flex; gap:4px; align-items:center; }
+  #pv .badge { display:flex; align-items:center; gap:3px; background:rgba(0,0,0,.55);
+               border-radius:4px; padding:3px 6px; }
+  #pv .dot { width:7px; height:7px; border-radius:50%; background:#ff2d55;
+             animation:pvpulse 1.6s ease-in-out infinite; }
+  @keyframes pvpulse { 0%,100%{transform:scale(1);opacity:1} 50%{transform:scale(.7);opacity:.5} }
+  #pv .lv { color:#fff; font-size:11px; font-weight:bold; letter-spacing:1px; }
+  #pv .clock { background:rgba(0,0,0,.55); border-radius:4px; padding:3px 6px;
+               color:#fff; font-size:11px; font-weight:bold; }
+  #pv .date { position:absolute; top:32px; left:9px; color:#fff; font-size:8px;
+              background:rgba(0,0,0,.4); border-radius:3px; padding:2px 5px; }
+  #pv .rot { position:absolute; top:9px; right:9px; max-width:130px; background:rgba(0,0,0,.55);
+             border-radius:4px; padding:4px 7px; color:#ffe45e; font-size:9px; font-weight:bold;
+             text-align:right; transition:opacity .6s; }
+  #pv .mqwrap { position:absolute; bottom:30px; left:0; width:270px; overflow:hidden;
+                background:rgba(0,0,0,.6); padding:5px 0; }
+  #pv .mq { display:inline-block; white-space:nowrap; color:#fff; font-size:12px; font-weight:bold;
+            animation:pvscroll 22s linear infinite; }
+  @keyframes pvscroll { from{transform:translateX(0)} to{transform:translateX(-50%)} }
+</style>
+</head>
+<body>
+  <h1>🎛️ Bảng Điều Khiển Overlay TikTok Live</h1>
+  <div class="sub">Chỉnh chữ và tốc độ → xem trước trực tiếp → tải file mới về chép đè. Không cần mở code.</div>
+
+  <div class="layout">
+    <div class="panel">
+      <div class="field" id="box-thumuc">
+        <label>📁 Thư mục lớp phủ <small>(để lưu đè trực tiếp, không cần chép tay)</small></label>
+        <div class="folder-row">
+          <span id="f-thumuc">Chưa chọn thư mục</span>
+          <button class="btn-folder" id="btn-thumuc">Chọn thư mục…</button>
+        </div>
+        <div class="folder-status" id="st-thumuc">Bấm "Chọn thư mục…" rồi chọn <b>thư mục obs</b> (bên trong thư mục cài App-Hop-Nhat). Chỉ cần chọn 1 lần, lần sau mở bảng là tự nhớ và tự đọc chữ hiện tại trong overlay.html.</div>
+      </div>
+      <div class="field">
+        <label>📜 Chữ chạy dưới màn hình</label>
+        <textarea id="f-marquee">🔥 SALE SỐC HÔM NAY — COMMENT MÃ SP ĐỂ CHỐT ĐƠN 🔥   •   FREESHIP CHO 50 ĐƠN ĐẦU TIÊN   •   </textarea>
+      </div>
+      <div class="field">
+        <label>⚡ Tốc độ chữ chạy: <span class="val" id="v-mqsec">22</span> giây / vòng
+          <small>(số càng nhỏ chạy càng nhanh)</small></label>
+        <input type="range" id="f-mqsec" min="8" max="40" value="22">
+      </div>
+      <div class="field">
+        <label>💬 Các dòng tin luân phiên <small>(góc trên bên phải)</small></label>
+        <div id="lines"></div>
+        <button class="btn-add" id="btn-add">+ Thêm dòng</button>
+      </div>
+      <div class="field">
+        <label>🔁 Mỗi dòng tin hiện: <span class="val" id="v-rot">8</span> giây
+          <small>(số càng nhỏ xoay càng nhanh)</small></label>
+        <input type="range" id="f-rot" min="3" max="20" value="8">
+      </div>
+      <button class="btn-save" id="btn-save-overwrite">💾 Lưu đè vào overlay.html</button>
+      <button class="btn-save2" id="btn-save">⬇️ Tải xuống file overlay.html mới (dự phòng)</button>
+      <div id="st-luu"></div>
+    </div>
+
+    <div class="preview-box">
+      <h2>👁️ Xem trước trực tiếp</h2>
+      <div id="pv">
+        <div class="topbar">
+          <div class="badge"><div class="dot"></div><div class="lv">LIVE</div></div>
+          <div class="clock" id="pv-clock">--:--:--</div>
+        </div>
+        <div class="date" id="pv-date"></div>
+        <div class="rot" id="pv-rot"></div>
+        <div class="mqwrap"><span class="mq" id="pv-mq"></span></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="hint">
+    <b>Cách dùng:</b> ① Chọn thư mục <b>thư mục obs</b> (bên trong thư mục cài App-Hop-Nhat) (chỉ 1 lần, bảng tự nhớ).
+    ② Chỉnh nội dung bên trái, xem kết quả ngay bên phải.
+    ③ Bấm nút xanh <b>"Lưu đè vào overlay.html"</b> — không cần chép tay nữa.
+    ④ Trong OBS, chuột phải vào <b>Lớp Phủ Động → Làm mới</b> là xong.
+    Nếu trình duyệt không hỗ trợ lưu đè thì dùng nút tải xuống rồi chép đè tay như trước.
+  </div>
+
+<script>
+/* ============ Mẫu overlay.html — chỗ %%...%% sẽ được thay ============ */
+var OVERLAY_TEMPLATE = `<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html, body { width:1080px; height:1920px; background:transparent; overflow:hidden;
+               font-family: Arial, Helvetica, sans-serif; }
+  #topbar { position:absolute; top:36px; left:36px; display:flex; align-items:center; gap:18px; }
+  #live-badge { display:flex; align-items:center; gap:12px; background:rgba(0,0,0,.55);
+                border-radius:16px; padding:14px 26px; }
+  #live-dot { width:26px; height:26px; border-radius:50%; background:#ff2d55;
+              animation:pulse 1.6s ease-in-out infinite; }
+  @keyframes pulse { 0%,100%{transform:scale(1);opacity:1} 50%{transform:scale(.72);opacity:.55} }
+  #live-text { color:#fff; font-size:44px; font-weight:bold; letter-spacing:4px; }
+  #clock-box { background:rgba(0,0,0,.55); border-radius:16px; padding:14px 26px;
+               color:#fff; font-size:44px; font-weight:bold; font-variant-numeric:tabular-nums; }
+  #date-line { position:absolute; top:130px; left:36px; color:#fff; font-size:30px;
+               background:rgba(0,0,0,.4); border-radius:12px; padding:8px 20px; }
+  #rotator { position:absolute; top:36px; right:36px; max-width:520px; background:rgba(0,0,0,.55);
+             border-radius:16px; padding:18px 28px; color:#ffe45e; font-size:36px; font-weight:bold;
+             text-align:right; transition:opacity .6s; }
+  #marquee-wrap { position:absolute; bottom:120px; left:0; width:1080px; overflow:hidden;
+                  background:rgba(0,0,0,.6); padding:20px 0; }
+  #marquee { display:inline-block; white-space:nowrap; color:#fff; font-size:46px; font-weight:bold;
+             animation:scroll 22s linear infinite; }
+  @keyframes scroll { from{transform:translateX(0)} to{transform:translateX(-50%)} }
+  #sweep { position:absolute; top:-20%; left:-60%; width:45%; height:140%;
+           background:linear-gradient(105deg, transparent, rgba(255,255,255,.05), transparent);
+           transform:skewX(-18deg); animation:sweep 25s ease-in-out infinite; }
+  @keyframes sweep { 0%,72%{left:-60%} 100%{left:130%} }
+</style>
+</head>
+<body>
+  <div id="sweep"></div>
+  <div id="topbar">
+    <div id="live-badge"><div id="live-dot"></div><div id="live-text">LIVE</div></div>
+    <div id="clock-box">--:--:--</div>
+  </div>
+  <div id="date-line"></div>
+  <div id="rotator"></div>
+  <div id="marquee-wrap"><span id="marquee"></span></div>
+<script>
+  var MARQUEE_TEXT = %%MARQUEE_TEXT%%;
+  var ROTATING_LINES = %%ROTATING_LINES%%;
+  var ROTATE_EVERY_MS = %%ROTATE_MS%%;
+  var MARQUEE_SECONDS = %%MARQUEE_SEC%%;
+  var mq = document.getElementById('marquee');
+  mq.textContent = MARQUEE_TEXT + MARQUEE_TEXT;  // v2.1: lap dung 2 lan, -50% = dung 1 ban nen noi vong lien mach
+  mq.style.animationDuration = MARQUEE_SECONDS + 's';
+  function pad(n){ return (n < 10 ? '0' : '') + n; }
+  function tick(){
+    var d = new Date();
+    document.getElementById('clock-box').textContent =
+      pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds());
+    document.getElementById('date-line').textContent =
+      'Hôm nay: ' + pad(d.getDate()) + '/' + pad(d.getMonth()+1) + '/' + d.getFullYear();
+  }
+  tick(); setInterval(tick, 1000);
+  var rot = document.getElementById('rotator');
+  var ri = 0;
+  function rotate(){
+    rot.style.opacity = 0;
+    setTimeout(function(){
+      rot.textContent = ROTATING_LINES[ri % ROTATING_LINES.length];
+      ri++;
+      rot.style.opacity = 1;
+    }, 600);
+  }
+  rotate(); setInterval(rotate, ROTATE_EVERY_MS);
+<\/script>
+</body>
+</html>`;
+
+/* ================= Logic bảng điều khiển ================= */
+var $ = function(id){ return document.getElementById(id); };
+var defaultLines = [
+  "⚡ Chốt đơn trong live để được giá tốt nhất",
+  "🎁 Tặng voucher cho người comment đầu tiên",
+  "📦 Kiểm hàng trước khi thanh toán"
+];
+
+function getLines(){
+  var out = [];
+  document.querySelectorAll('#lines input').forEach(function(inp){
+    if (inp.value.trim() !== '') out.push(inp.value);
+  });
+  return out;
+}
+function renderLineInputs(lines){
+  var box = $('lines'); box.innerHTML = '';
+  lines.forEach(function(t){
+    var row = document.createElement('div');
+    row.className = 'line-row';
+    var inp = document.createElement('input');
+    inp.type = 'text'; inp.value = t;
+    inp.addEventListener('input', refreshPreview);
+    var del = document.createElement('button');
+    del.className = 'btn-del'; del.textContent = '✕';
+    del.title = 'Xóa dòng này';
+    del.addEventListener('click', function(){ row.remove(); refreshPreview(); });
+    row.appendChild(inp); row.appendChild(del);
+    box.appendChild(row);
+  });
+}
+$('btn-add').addEventListener('click', function(){
+  var cur = getLines(); cur.push('Dòng tin mới...');
+  renderLineInputs(cur); refreshPreview();
+});
+
+var rotTimer = null, rotIdx = 0;
+function refreshPreview(){
+  var mqText = $('f-marquee').value;
+  var mqSec = parseInt($('f-mqsec').value, 10);
+  var rotSec = parseInt($('f-rot').value, 10);
+  var lines = getLines();
+  $('v-mqsec').textContent = mqSec;
+  $('v-rot').textContent = rotSec;
+  // chu chay
+  var pvMq = $('pv-mq');
+  pvMq.textContent = (mqText + ' ').repeat(2);  // v2.1: lap dung 2 lan, -50% = dung 1 ban nen noi vong lien mach
+  pvMq.style.animationDuration = mqSec + 's';
+  // dong tin xoay
+  var pvRot = $('pv-rot');
+  if (rotTimer) clearInterval(rotTimer);
+  rotIdx = 0;
+  function showRot(){
+    if (!lines.length){ pvRot.style.display = 'none'; return; }
+    pvRot.style.display = '';
+    pvRot.style.opacity = 0;
+    setTimeout(function(){
+      pvRot.textContent = lines[rotIdx % lines.length];
+      rotIdx++;
+      pvRot.style.opacity = 1;
+    }, 300);
+  }
+  showRot();
+  rotTimer = setInterval(showRot, rotSec * 1000);
+}
+$('f-marquee').addEventListener('input', refreshPreview);
+$('f-mqsec').addEventListener('input', refreshPreview);
+$('f-rot').addEventListener('input', refreshPreview);
+
+// dong ho preview
+function pvTick(){
+  var d = new Date();
+  var p = function(n){ return (n < 10 ? '0' : '') + n; };
+  $('pv-clock').textContent = p(d.getHours()) + ':' + p(d.getMinutes()) + ':' + p(d.getSeconds());
+  $('pv-date').textContent = 'Hôm nay: ' + p(d.getDate()) + '/' + p(d.getMonth()+1) + '/' + d.getFullYear();
+}
+pvTick(); setInterval(pvTick, 1000);
+
+/* ============ Sinh overlay.html tu form (dung chung cho ca 2 nut luu) ============ */
+function taoOverlayHtml(){
+  var mqText = $('f-marquee').value;
+  var mqSec = parseInt($('f-mqsec').value, 10);
+  var rotMs = parseInt($('f-rot').value, 10) * 1000;
+  var lines = getLines();
+  if (!lines.length) lines = [''];
+  return OVERLAY_TEMPLATE
+    .replace('%%MARQUEE_TEXT%%', JSON.stringify(mqText))
+    .replace('%%ROTATING_LINES%%', JSON.stringify(lines, null, 2).split('\n').join('\n  '))
+    .replace('%%ROTATE_MS%%', String(rotMs))
+    .replace('%%MARQUEE_SEC%%', String(mqSec));
+}
+function baoLuu(msg, ok){
+  var st = $('st-luu');
+  st.textContent = msg;
+  st.className = ok ? 'ok' : 'loi';
+}
+function gioHienTai(){
+  var d = new Date();
+  var p = function(n){ return (n < 10 ? '0' : '') + n; };
+  return p(d.getHours()) + ':' + p(d.getMinutes()) + ':' + p(d.getSeconds());
+}
+
+/* ============ Nap gia tri hien tai tu file overlay.html ============ */
+function napGiaTriHienTai(text){
+  var ok = 0;
+  try {
+    var m1 = text.match(/var MARQUEE_TEXT\s*=\s*("(?:[^"\\]|\\.)*")\s*;/);
+    if (m1){ $('f-marquee').value = JSON.parse(m1[1]); ok++; }
+  } catch (e) {}
+  try {
+    var m2 = text.match(/var ROTATING_LINES\s*=\s*(\[[\s\S]*?\])\s*;/);
+    if (m2){
+      var arr = JSON.parse(m2[1]);
+      if (arr.length){ renderLineInputs(arr); ok++; }
+    }
+  } catch (e) {}
+  try {
+    var m3 = text.match(/var ROTATE_EVERY_MS\s*=\s*(\d+)\s*;/);
+    if (m3){
+      var giay = Math.round(parseInt(m3[1], 10) / 1000);
+      $('f-rot').value = giay; ok++;
+    }
+  } catch (e) {}
+  try {
+    var m4 = text.match(/var MARQUEE_SECONDS\s*=\s*(\d+)\s*;/);
+    if (m4){ $('f-mqsec').value = parseInt(m4[1], 10); ok++; }
+  } catch (e) {}
+  refreshPreview();
+  return ok;
+}
+
+/* ============ Luu thu muc da chon (IndexedDB) de lan sau tu nho ============ */
+var DB_TEN = 'bang-dieu-khien-overlay', DB_STORE = 'handles', DB_KHOA = 'thu-muc-lop-phu';
+var thuMucHandle = null;
+function moDB(){
+  return new Promise(function(resolve, reject){
+    var req = indexedDB.open(DB_TEN, 1);
+    req.onupgradeneeded = function(){ req.result.createObjectStore(DB_STORE); };
+    req.onsuccess = function(){ resolve(req.result); };
+    req.onerror = function(){ reject(req.error); };
+  });
+}
+function luuHandle(handle){
+  return moDB().then(function(db){
+    return new Promise(function(resolve, reject){
+      var tx = db.transaction(DB_STORE, 'readwrite');
+      tx.objectStore(DB_STORE).put(handle, DB_KHOA);
+      tx.oncomplete = function(){ resolve(); };
+      tx.onerror = function(){ reject(tx.error); };
+    });
+  });
+}
+function layHandle(){
+  return moDB().then(function(db){
+    return new Promise(function(resolve, reject){
+      var req = db.transaction(DB_STORE, 'readonly').objectStore(DB_STORE).get(DB_KHOA);
+      req.onsuccess = function(){ resolve(req.result || null); };
+      req.onerror = function(){ reject(req.error); };
+    });
+  });
+}
+function datTenThuMuc(ten){
+  $('f-thumuc').textContent = ten || 'Chưa chọn thư mục';
+}
+async function sauKhiChonThuMuc(handle){
+  thuMucHandle = handle;
+  datTenThuMuc(handle.name);
+  try { await luuHandle(handle); } catch (e) {}
+  $('st-thumuc').textContent = 'Đã nối thư mục "' + handle.name + '". Đang đọc overlay.html hiện tại…';
+  try {
+    var fh = await handle.getFileHandle('overlay.html');
+    var file = await fh.getFile();
+    var text = await file.text();
+    var n = napGiaTriHienTai(text);
+    $('st-thumuc').textContent = n > 0
+      ? 'Đã nối thư mục "' + handle.name + '" và đọc xong ' + n + '/4 giá trị hiện tại trong overlay.html.'
+      : 'Đã nối thư mục "' + handle.name + '" nhưng không đọc được giá trị trong overlay.html — giữ nguyên giá trị mặc định.';
+  } catch (e) {
+    $('st-thumuc').textContent = 'Đã nối thư mục "' + handle.name + '" (chưa có file overlay.html trong đó — bấm Lưu đè để tạo mới).';
+  }
+}
+async function chonThuMuc(){
+  try {
+    var handle = await window.showDirectoryPicker({ id: 'obs-antireplay', mode: 'readwrite' });
+    await sauKhiChonThuMuc(handle);
+  } catch (e) {
+    if (e && e.name !== 'AbortError') baoLuu('Không chọn được thư mục: ' + (e.message || e), false);
+  }
+}
+$('btn-thumuc').addEventListener('click', chonThuMuc);
+
+/* ============ Nut luu de: ghi thang vao overlay.html trong thu muc da chon ============ */
+$('btn-save-overwrite').addEventListener('click', async function(){
+  if (!thuMucHandle){
+    baoLuu('Chưa chọn thư mục — bấm "Chọn thư mục…" rồi chọn thư mục obs cạnh App-Hop-Nhat.exe trước.', false);
+    return;
+  }
+  try {
+    var fh = await thuMucHandle.getFileHandle('overlay.html', { create: true });
+    var w = await fh.createWritable();
+    await w.write(taoOverlayHtml());
+    await w.close();
+    baoLuu('✅ Đã lưu đè overlay.html lúc ' + gioHienTai() + ' — vào OBS, chuột phải nguồn Lớp Phủ Động → Làm mới để thấy ngay.', true);
+  } catch (e) {
+    baoLuu('❌ Lưu đè thất bại: ' + (e.message || e) + ' — thử bấm "Chọn thư mục…" lại hoặc dùng nút tải xuống.', false);
+  }
+});
+
+/* ============ Nut tai xuong (du phong khi trinh duyet khong ho tro luu de) ============ */
+$('btn-save').addEventListener('click', function(){
+  var out = taoOverlayHtml();
+  var blob = new Blob([out], {type: 'text/html;charset=utf-8'});
+  var a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'overlay.html';
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); }, 500);
+  baoLuu('Đã tải overlay.html về — chép đè vào C:\\OBS-AntiReplay\\overlay.html rồi Làm mới nguồn trong OBS.', true);
+});
+
+renderLineInputs(defaultLines);
+refreshPreview();
+
+/* ============ Khoi dong: tu nho thu muc lan truoc (neu trinh duyet cho phep) ============ */
+if (!('showDirectoryPicker' in window)){
+  $('box-thumuc').style.display = 'none';
+  $('btn-save-overwrite').style.display = 'none';
+  $('st-luu').textContent = 'Trình duyệt này không hỗ trợ lưu đè trực tiếp — dùng nút tải xuống rồi chép đè tay.';
+} else {
+  layHandle().then(async function(handle){
+    if (!handle) return;
+    try {
+      var q = await handle.queryPermission({ mode: 'readwrite' });
+      if (q !== 'granted') q = await handle.requestPermission({ mode: 'readwrite' });
+      if (q === 'granted') await sauKhiChonThuMuc(handle);
+      else $('st-thumuc').textContent = 'Đã nhớ thư mục "' + handle.name + '" nhưng chưa được cấp quyền ghi — bấm "Chọn thư mục…" lại để cấp quyền.';
+    } catch (e) {
+      $('st-thumuc').textContent = 'Không khôi phục được thư mục đã nhớ — bấm "Chọn thư mục…" để chọn lại.';
+    }
+  }).catch(function(){});
+}
+</script>
+</body>
+</html>

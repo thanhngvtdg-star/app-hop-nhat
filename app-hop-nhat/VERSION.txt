@@ -1,3 +1,15 @@
+app-hop-nhat-1.8.3 — 18/12/2026
+
+Thay doi v1.8.3 (them Bang dieu khien Lop Phu Dong + sua hien thi OBS):
+- obs/bang-dieu-khien.html: dua bang dieu khien Overlay TikTok Live (chinh
+  chu chay, toc do, dong tin luan phien, xem truoc truc tiep, luu de thang
+  vao obs/overlay.html) tu openvoice/ vao app-hop-nhat/obs/ de dong goi san.
+- app/app-desktop.py:
+  + Tab 4 Buoc 4c them nut "Bang dieu khien Lop Phu Dong" mo nhanh
+    obs/bang-dieu-khien.html.
+  + Sua dong trang thai OBS Studio trong the Moi truong & Plugin dung
+    be._tim_obs_exe() thay vi ten ham khong ton tai.
+
 app-hop-nhat-1.8.2 — 18/12/2026
 
 Thay doi v1.8.2 (sua loi FileNotFoundError SSL _MEI + tu cai Python 3.11 cho OBS):

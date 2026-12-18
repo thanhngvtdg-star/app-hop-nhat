@@ -39,7 +39,7 @@ import time
 import traceback
 import zipfile
 
-PHIEN_BAN_DESKTOP = "1.8.2"
+PHIEN_BAN_DESKTOP = "1.8.3"
 os.environ.setdefault("TORCH_COMPILE_DISABLE", "1")
 os.environ.setdefault("USE_HUB_KERNELS", "NO")
 
@@ -2068,6 +2068,11 @@ class AppDesktop:
                             lambda e: self._tao_scene_obs(),
                             icon=ft.Icons.LIVE_TV,
                             khoa_khi_chay=False),
+                        self._nut_thuong(
+                            "Bảng điều khiển Lớp Phủ Động",
+                            lambda e: self._mo_bang_overlay(),
+                            icon=ft.Icons.TUNE,
+                            khoa_khi_chay=False),
                     ], spacing=12, wrap=True),
                     self._scene_obs_ket_qua,
                     ft.Text(
@@ -2315,6 +2320,18 @@ class AppDesktop:
         except Exception:
             pass
 
+    def _mo_bang_overlay(self):
+        thu_muc_obs = os.path.join(GOC_APP, "obs")
+        duong = os.path.join(thu_muc_obs, "bang-dieu-khien.html")
+        if not os.path.isfile(duong):
+            self._thong_bao(f"Không thấy {duong} — kiểm tra lại thư mục obs/ cạnh app.")
+            return
+        _mo_file(duong)
+        self._thong_bao(
+            f"Đã mở bảng điều khiển Lớp Phủ Động ({duong}). "
+            f"Trong bảng vừa mở, bấm 'Chọn thư mục…' -> chọn '{thu_muc_obs}' -> "
+            "chỉnh chữ -> 'Lưu đè vào overlay.html' -> trong OBS chuột phải Lớp Phủ Động -> Làm mới.")
+
     def _cap_nhat_ui_plugin(self, kq):
         muc = list((kq or {}).get("muc") or [])
         tt_ov = be.trang_thai_openvoice()
@@ -2327,9 +2344,9 @@ class AppDesktop:
             "bat_buoc": False,
         })
         try:
-            obs_info = be.kiem_tra_obs()
-            obs_co = bool(obs_info.get("co_obs"))
-            obs_msg = (f"Đã thấy obs64.exe ({obs_info.get('obs_exe')})"
+            obs_exe = be._tim_obs_exe()
+            obs_co = bool(obs_exe)
+            obs_msg = (f"Đã thấy obs64.exe ({obs_exe})"
                        if obs_co else "Chưa thấy OBS Studio (cài khi phát live Tab 4)")
         except Exception:
             obs_co = False
