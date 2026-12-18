@@ -39,7 +39,7 @@ import time
 import traceback
 import zipfile
 
-PHIEN_BAN_DESKTOP = "1.7.7"
+PHIEN_BAN_DESKTOP = "1.8.0"
 os.environ.setdefault("TORCH_COMPILE_DISABLE", "1")
 os.environ.setdefault("USE_HUB_KERNELS", "NO")
 
@@ -114,63 +114,360 @@ def _kiem_tra():
     return 0
 
 
+def _chay_app_chinh_tu_launcher(launcher, python):
+    """Mo app/app-desktop.py bang pythonw.exe (khong cua so CMD).
+    Tra ve (ok: bool, ma_thoat: int, chi_tiet_loi: str)."""
+    desktop = os.path.join(GOC_APP, "app", "app-desktop.py")
+    if not os.path.isfile(desktop):
+        return False, 1, f"Không thấy {desktop} — giải nén thiếu thư mục app/ cạnh exe?"
+    moi_truong = dict(os.environ)
+    moi_truong["APP_HOP_NHAT_DESKTOP_SAN_SANG"] = "1"
+    cmd = launcher.python_gui(python) + [desktop]
+    os.makedirs(THU_MUC_TEST_BUG, exist_ok=True)
+    log_tam = os.path.join(THU_MUC_TEST_BUG, ".boot-last.log")
+    fh = None
+    try:
+        fh = open(log_tam, "w", encoding="utf-8", errors="replace")
+        proc = subprocess.Popen(
+            cmd,
+            cwd=GOC_APP,
+            env=moi_truong,
+            stdout=fh,
+            stderr=fh,
+            **launcher.kw_khong_cua_so(),
+        )
+    except Exception as e:
+        if fh is not None:
+            try:
+                fh.close()
+            except Exception:
+                pass
+        return False, 1, f"Không khởi chạy được cửa sổ app: {e}"
+    try:
+        ma = proc.wait(timeout=2.5)
+    except subprocess.TimeoutExpired:
+        # Tien trinh app chinh van song sau 2.5s -> cua so Flet da len sach.
+        if fh is not None:
+            try:
+                fh.close()
+            except Exception:
+                pass
+        return True, 0, ""
+    if fh is not None:
+        try:
+            fh.close()
+        except Exception:
+            pass
+    if ma == 0:
+        return True, 0, ""
+    noi_dung = ""
+    try:
+        with open(log_tam, encoding="utf-8", errors="replace") as rf:
+            noi_dung = rf.read().strip()[-1800:]
+    except OSError:
+        pass
+    return False, ma, noi_dung or f"App chính thoát với mã lỗi {ma}."
+
+
+def _chay_man_hinh_chuan_bi_flet(launcher, python, loi_ban_dau=""):
+    """Mo giao dien Flet ngay khi thieu plugin/VC++/PyTorch (khong hien CMD)."""
+    import flet as ft
+
+    def _setup_main(page: ft.Page):
+        page.title = f"Thanh.ngvt — Chuẩn bị plugin v{PHIEN_BAN_DESKTOP}"
+        page.bgcolor = "#FBF7EF"
+        page.padding = ft.Padding.all(18)
+        try:
+            page.window.width = 860
+            page.window.height = 680
+            page.window.min_width = 720
+            page.window.min_height = 540
+        except Exception:
+            pass
+
+        dung_evt = threading.Event()
+        proc_box = {"proc": None}
+        dang_chay_box = {"running": False}
+
+        lbl_tieu_de = ft.Text(
+            "Đang kiểm tra & tự cài plugin còn thiếu…",
+            size=16, weight=ft.FontWeight.BOLD, color="#084C38", expand=True)
+        pb = ft.ProgressBar(
+            value=None, bar_height=10, color="#0B6B4F",
+            bgcolor="#EAF2ED", border_radius=ft.BorderRadius.all(6))
+
+        buoc_mac_dinh = [
+            ("vcpp", "Microsoft VC++ Redistributable x64"),
+            ("thu_vien", "Plugin AI & Audio (Whisper, OmniVoice, Flet, DSP, Triton)"),
+            ("gpu_cuda", "GPU NVIDIA & PyTorch CUDA"),
+        ]
+        trang_thai_ui = {}
+        hang_buoc = []
+        for ma, ten in buoc_mac_dinh:
+            icon = ft.Icon(ft.Icons.HOURGLASS_EMPTY, size=20, color="#9A6200")
+            mo_ta = ft.Text("Chờ kiểm tra…", size=13, color="#4A5A52")
+            trang_thai_ui[ma] = (icon, mo_ta)
+            hang_buoc.append(ft.Container(
+                content=ft.Row([
+                    icon,
+                    ft.Column([
+                        ft.Text(ten, size=14, weight=ft.FontWeight.BOLD, color="#1C2420"),
+                        mo_ta,
+                    ], spacing=2, expand=True),
+                ], spacing=12, vertical_alignment=ft.CrossAxisAlignment.CENTER),
+                bgcolor="#FFFFFF",
+                border_radius=ft.BorderRadius.all(12),
+                border=ft.Border.all(1, "#DCE5DC"),
+                padding=ft.Padding.symmetric(horizontal=14, vertical=10),
+            ))
+
+        log_list = ft.ListView(expand=True, spacing=2, auto_scroll=True)
+        nut_thu_lai = ft.FilledButton(
+            content=ft.Text("Tự kiểm tra & cài lại", color="#FFFFFF",
+                            weight=ft.FontWeight.BOLD),
+            bgcolor="#0B6B4F", height=44, visible=False,
+        )
+        nut_mo_app = ft.FilledButton(
+            content=ft.Text("Mở App ngay", color="#FFFFFF",
+                            weight=ft.FontWeight.BOLD),
+            bgcolor="#0B6B4F", height=44, visible=False,
+        )
+        nut_dung = ft.Button(
+            content=ft.Text("Dừng", color="#B3261E"),
+            bgcolor="#FCE8E6", height=44, visible=True,
+        )
+
+        def _ui(fn):
+            async def _run():
+                try:
+                    fn()
+                except Exception:
+                    pass
+                try:
+                    page.update()
+                except Exception:
+                    pass
+            try:
+                page.run_task(_run)
+            except Exception:
+                pass
+
+        def _them_log(msg):
+            mau = "#E8F5EE"
+            up = str(msg).upper()
+            if "LOI" in up or "LỖI" in up or "ERROR" in up:
+                mau = "#FF9D94"
+            elif "[OK]" in str(msg) or "SAN SANG" in up or "SẴN SÀNG" in up:
+                mau = "#7FE3B1"
+
+            def _do():
+                log_list.controls.append(ft.Text(str(msg), size=13, color=mau))
+                if len(log_list.controls) > 350:
+                    log_list.controls = log_list.controls[-350:]
+            _ui(_do)
+
+        def _cap_buoc(ma, state, mo_ta):
+            def _do():
+                if ma not in trang_thai_ui:
+                    return
+                ic, txt = trang_thai_ui[ma]
+                if state == "ok":
+                    ic.name = ft.Icons.CHECK_CIRCLE
+                    ic.color = "#0B6B4F"
+                elif state == "dang_cai":
+                    ic.name = ft.Icons.DOWNLOADING
+                    ic.color = "#9A6200"
+                elif state == "canh_bao":
+                    ic.name = ft.Icons.WARNING_AMBER
+                    ic.color = "#9A6200"
+                else:
+                    ic.name = ft.Icons.ERROR_OUTLINE
+                    ic.color = "#B3261E"
+                txt.value = str(mo_ta)
+            _ui(_do)
+
+        def _mo_chinh_va_dong(e=None):
+            if launcher is None or not python:
+                return
+            lbl_tieu_de.value = "Đang mở cửa sổ App chính…"
+            pb.value = None
+            page.update()
+            ok, _ma, err = _chay_app_chinh_tu_launcher(launcher, python)
+            if ok:
+                try:
+                    page.window.close()
+                except Exception:
+                    pass
+                os._exit(0)
+            else:
+                _them_log(f"LỖI mở app chính:\n{err}")
+                lbl_tieu_de.value = "Mở app chính gặp lỗi — bấm Tự kiểm tra & cài lại."
+                nut_thu_lai.visible = True
+                pb.value = 0.0
+                page.update()
+
+        def _dung_cai(e=None):
+            dung_evt.set()
+            proc = proc_box.get("proc")
+            if proc is not None:
+                try:
+                    proc.terminate()
+                except Exception:
+                    pass
+            _them_log("Đang dừng tiến trình cài đặt…")
+
+        def _chay_cai(ep_cai=False):
+            if dang_chay_box["running"]:
+                return
+            dang_chay_box["running"] = True
+            dung_evt.clear()
+
+            def _prep():
+                nut_thu_lai.visible = False
+                nut_mo_app.visible = False
+                nut_dung.visible = True
+                pb.value = None
+                lbl_tieu_de.value = "Đang kiểm tra & tự cài plugin còn thiếu (không mở CMD)…"
+            _ui(_prep)
+
+            def _worker():
+                try:
+                    if launcher is None:
+                        raise RuntimeError("Không thấy mo-app.py cạnh exe — giải nén thiếu file?")
+                    if not python:
+                        raise RuntimeError(
+                            "Không tìm thấy python-nhung/python.exe cạnh exe lẫn Python hệ thống.")
+                    launcher.kiem_tra_ghi_duoc()
+                    launcher.kiem_tra_o_trong()
+                    launcher.chuan_bi_path_ffmpeg()
+                    if loi_ban_dau and not ep_cai:
+                        _them_log(f"Chi tiết trước đó: {loi_ban_dau}")
+                    launcher.cai_tat_ca_thieu(
+                        python,
+                        on_dong=_them_log,
+                        on_buoc=_cap_buoc,
+                        dung_event=dung_evt,
+                        dang_ky_proc=lambda p: proc_box.__setitem__("proc", p),
+                        ep_cai=ep_cai,
+                    )
+                    _them_log("[OK] Tất cả plugin đã sẵn sàng — đang mở App chính…")
+
+                    def _xong():
+                        pb.value = 1.0
+                        nut_dung.visible = False
+                        nut_mo_app.visible = True
+                        lbl_tieu_de.value = "Cài đặt hoàn tất — đang mở App…"
+                    _ui(_xong)
+                    ok, _ma, err = _chay_app_chinh_tu_launcher(launcher, python)
+                    if ok:
+                        def _dong():
+                            try:
+                                page.window.close()
+                            except Exception:
+                                pass
+                        _ui(_dong)
+                        time.sleep(0.3)
+                        os._exit(0)
+                    else:
+                        raise RuntimeError(err)
+                except Exception as ex:
+                    _ghi_loi_bootstrap("cài đặt plugin khi khởi động (GUI)", ex)
+                    _them_log(f"LỖI: {ex}")
+
+                    def _loi_ui():
+                        pb.value = 0.0
+                        nut_dung.visible = False
+                        nut_thu_lai.visible = True
+                        nut_mo_app.visible = bool(python)
+                        lbl_tieu_de.value = "Cài plugin chưa xong — xem nhật ký bên dưới."
+                    _ui(_loi_ui)
+                finally:
+                    dang_chay_box["running"] = False
+
+            threading.Thread(target=_worker, daemon=True).start()
+
+        nut_thu_lai.on_click = lambda e: _chay_cai(ep_cai=False)
+        nut_mo_app.on_click = _mo_chinh_va_dong
+        nut_dung.on_click = _dung_cai
+        page.on_disconnect = lambda e: _dung_cai()
+
+        header = ft.Container(
+            content=ft.Row([
+                ft.Icon(ft.Icons.BUILD_CIRCLE, size=34, color="#FFFFFF"),
+                ft.Column([
+                    ft.Text("Thanh.ngvt — Chuẩn bị môi trường & Plugin",
+                            size=20, weight=ft.FontWeight.BOLD, color="#FFFFFF"),
+                    ft.Text("Mọi bước kiểm tra và cài đặt chạy ngay trong cửa sổ này (ẩn CMD).",
+                            size=13, color="#D9EDE3"),
+                ], spacing=2, expand=True),
+            ], spacing=12, vertical_alignment=ft.CrossAxisAlignment.CENTER),
+            bgcolor="#0B6B4F",
+            border_radius=ft.BorderRadius.all(14),
+            padding=ft.Padding.symmetric(horizontal=18, vertical=14),
+        )
+        page.add(ft.Column([
+            header,
+            ft.Row([lbl_tieu_de], spacing=10),
+            pb,
+            ft.Column(hang_buoc, spacing=8),
+            ft.Container(
+                content=log_list,
+                expand=True,
+                bgcolor="#10201A",
+                border_radius=ft.BorderRadius.all(12),
+                padding=ft.Padding.all(12),
+            ),
+            ft.Row([nut_dung, nut_thu_lai, nut_mo_app], spacing=10),
+        ], spacing=12, expand=True))
+        _chay_cai(ep_cai="--ep-cai" in sys.argv)
+
+    ft.run(_setup_main)
+    return 0
+
+
 def _bootstrap_exe():
-    """Vỏ exe đóng gói: cài thư viện vào Python nhúng rồi mở cửa sổ
-    app bằng Python đó. Trả về mã thoát, hoặc None nếu không cần
-    bootstrap (chạy .py trực tiếp / đã là tiến trình con sẵn sàng)."""
+    """Vỏ exe đóng gói: ẩn CMD hoàn toàn, kiểm tra plugin — đủ thì mở ngay
+    cửa sổ app bằng pythonw.exe; thiếu gì thì mở GUI Flet tự cài."""
     if not getattr(sys, "frozen", False):
         return None
     if os.environ.get("APP_HOP_NHAT_DESKTOP_SAN_SANG"):
         return None
-    print("=== App hợp nhất - chống phát lặp + đổi giọng "
-          f"v{PHIEN_BAN_DESKTOP} ===")
-    print(f"Thư mục gốc: {GOC_APP}")
     try:
         launcher = _nap_launcher()
         if launcher is None:
-            raise RuntimeError(
-                "Không thấy mo-app.py cạnh exe - giải nén thiếu file? "
-                "Giải nén lại trọn gói app rồi chạy lại.")
-        python, nguon = launcher.tim_python()
+            return _chay_man_hinh_chuan_bi_flet(
+                None, None,
+                loi_ban_dau="Không thấy mo-app.py cạnh exe — giải nén thiếu file?")
+        python, _ = launcher.tim_python()
         if not python:
-            raise RuntimeError(
-                "Không tìm thấy Python nhúng (python-nhung/python.exe "
-                "cạnh exe) lẫn Python hệ thống. Giải nén lại trọn gói "
-                "exe (đừng để thiếu thư mục python-nhung), hoặc cài "
-                "Python 3.10-3.12 từ python.org và nhớ tick ô "
-                "'Add python.exe to PATH' khi cài, rồi chạy lại.")
+            return _chay_man_hinh_chuan_bi_flet(
+                launcher, None,
+                loi_ban_dau="Không tìm thấy python-nhung/python.exe lẫn Python hệ thống.")
         launcher.kiem_tra_ghi_duoc()
         launcher.kiem_tra_o_trong()
-        print(f"ffmpeg sẽ dùng: {launcher.chuan_bi_path_ffmpeg()}")
-        print("Python sẽ dùng: "
-              + ("Python NHÚNG kèm exe" if nguon == "nhung"
-                 else "Python HỆ THỐNG")
-              + f" ({' '.join(python)})")
-        subprocess.run(python + ["--version"])
-        if "--khong-cai" not in sys.argv:
-            launcher.cai_thu_vien(python, ep_cai="--ep-cai" in sys.argv)
-            launcher.kiem_tra_gpu(python)
-        desktop = os.path.join(GOC_APP, "app", "app-desktop.py")
-        if not os.path.isfile(desktop):
-            raise RuntimeError(f"Không thấy {desktop} - giải nén "
-                               "thiếu thư mục app/ cạnh exe?")
-        print("\nĐang mở cửa sổ app...")
-        moi_truong = dict(os.environ)
-        moi_truong["APP_HOP_NHAT_DESKTOP_SAN_SANG"] = "1"
-        ket = subprocess.run(python + [desktop], cwd=GOC_APP,
-                             env=moi_truong)
-        return ket.returncode
+        launcher.chuan_bi_path_ffmpeg()
+        ep_cai = "--ep-cai" in sys.argv
+        khong_cai = "--khong-cai" in sys.argv
+        if not ep_cai and not khong_cai:
+            launcher.don_flet_client_hong()
+            trang_thai = launcher.quet_moi_truong_plugin(python)
+            can_mo_thang = trang_thai.get("san_sang_nhanh", False)
+        else:
+            can_mo_thang = khong_cai
+        if can_mo_thang and "--hien-chuan-bi" not in sys.argv:
+            ok, _ma, err = _chay_app_chinh_tu_launcher(launcher, python)
+            if ok:
+                return 0
+            return _chay_man_hinh_chuan_bi_flet(launcher, python, loi_ban_dau=err)
+        return _chay_man_hinh_chuan_bi_flet(launcher, python)
     except KeyboardInterrupt:
-        print("Đã dừng.")
         return 0
     except Exception as e:
-        print(f"\nLỖI: {e}")
         _ghi_loi_bootstrap("khởi động app desktop (bootstrap exe)", e)
         try:
-            input("Nhấn Enter để đóng...")
-        except EOFError:
-            pass
-        return 1
+            return _chay_man_hinh_chuan_bi_flet(None, None, loi_ban_dau=str(e))
+        except Exception:
+            return 1
 
 
 if "--kiem-tra" in sys.argv:
@@ -235,6 +532,65 @@ def _mo_file(duong):
         subprocess.Popen(["open", duong])
     else:
         subprocess.Popen(["xdg-open", duong])
+
+
+class _TuyenGhiLogApp:
+    """Chuyen huong stdout/stderr vao Nhat ky trong app (tranh NoneType khi chay pythonw.exe)."""
+
+    def __init__(self, goc):
+        self._goc = goc
+        self._dem = ""
+        self._khoa = threading.Lock()
+        self._dang_ghi = threading.local()
+
+    def write(self, text):
+        if not text:
+            return 0
+        if self._goc is not None:
+            try:
+                self._goc.write(text)
+            except Exception:
+                pass
+        if getattr(self._dang_ghi, "active", False):
+            return len(text)
+        self._dang_ghi.active = True
+        try:
+            with self._khoa:
+                self._dem += str(text)
+                while "\n" in self._dem or "\r" in self._dem:
+                    dong, sep, con = self._dem.replace("\r", "\n").partition("\n")
+                    self._dem = con
+                    sach = dong.strip()
+                    if sach:
+                        with be.KHOA:
+                            be.TRANG_THAI["log"].append(sach)
+                            be.TRANG_THAI["log_tong"] = be.TRANG_THAI.get("log_tong", 0) + 1
+                            if len(be.TRANG_THAI["log"]) > 300:
+                                be.TRANG_THAI["log"] = be.TRANG_THAI["log"][-300:]
+        except Exception:
+            pass
+        finally:
+            self._dang_ghi.active = False
+        return len(text)
+
+    def flush(self):
+        if self._goc is not None:
+            try:
+                self._goc.flush()
+            except Exception:
+                pass
+
+    def isatty(self):
+        return False
+
+
+def _bat_chuyen_log_vao_app():
+    if os.environ.get("PYTEST_CURRENT_TEST"):
+        return
+    if not isinstance(sys.stdout, _TuyenGhiLogApp):
+        sys.stdout = _TuyenGhiLogApp(sys.stdout)
+    if not isinstance(sys.stderr, _TuyenGhiLogApp):
+        sys.stderr = _TuyenGhiLogApp(sys.stderr)
 
 
 class AppDesktop:
@@ -387,6 +743,9 @@ class AppDesktop:
         chip_omni, self.lbl_trang_thai_model = self._chip(
             "OmniVoice: đang nạp…")
         chip_viec, self.lbl_trang_thai_viec = self._chip("Sẵn sàng")
+        chip_plugin, self.lbl_trang_thai_plugin = self._chip(
+            "Plugin: đang quét…")
+        chip_plugin.on_click = lambda e: self._doi_tab(0)
         dau = ft.Container(
             content=ft.Row([
                 ft.Container(
@@ -417,7 +776,7 @@ class AppDesktop:
                 vertical_alignment=ft.CrossAxisAlignment.CENTER),
             bgcolor=MAU_CHINH, border_radius=ft.BorderRadius.all(16),
             padding=ft.Padding.symmetric(horizontal=20, vertical=16))
-        hang_chip = ft.Row([chip_gpu, chip_omni, chip_viec],
+        hang_chip = ft.Row([chip_gpu, chip_omni, chip_viec, chip_plugin],
                            spacing=10, wrap=True)
 
         self._tab_noi_dung = [self._tab_chuan_bi(), self._tab_tao_giong(),
@@ -638,7 +997,40 @@ class AppDesktop:
             "Chưa có đoạn nào. Chép lời xong, bảng đoạn hiện ở đây để "
             "sửa text (tên sản phẩm, số tiền máy hay nghe sai). Bảng "
             "đoạn tự lưu, tắt/mở lại app không mất.")
+        self.lbl_plugin_tom_tat = ft.Text(
+            "Đang quét plugin & môi trường trên máy…",
+            size=14, color=MAU_CHU)
+        self._plugin_ds = ft.Column([], spacing=6)
+        self._plugin_mo = False
+        self._khung_plugin_chi_tiet = ft.Container(
+            content=self._plugin_ds, visible=False,
+            padding=ft.Padding.only(top=6))
+        self._nut_xem_plugin = self._nut_thuong(
+            "Xem chi tiết", lambda e: self._doi_xem_plugin(),
+            icon=ft.Icons.TUNE)
         return self._cot_tab([
+            self._the(
+                "Môi trường & Plugin (tự phát hiện & tự cài)",
+                ft.Column([
+                    ft.Row([
+                        self.lbl_plugin_tom_tat,
+                    ], spacing=10, wrap=True),
+                    ft.Row([
+                        self._nut_chinh(
+                            "Quét & tự cài plugin thiếu",
+                            lambda e: self._cai_plugin_thieu(tu_dong=False),
+                            icon=ft.Icons.AUTO_FIX_HIGH,
+                            khoa_khi_chay=True),
+                        self._nut_thuong(
+                            "Quét lại",
+                            lambda e: threading.Thread(
+                                target=self._quet_plugin_nen,
+                                args=(False,), daemon=True).start(),
+                            icon=ft.Icons.REFRESH),
+                        self._nut_xem_plugin,
+                    ], spacing=10, wrap=True),
+                    self._khung_plugin_chi_tiet,
+                ], spacing=8)),
             self._the(
                 "Bước 1a — Chọn file video/audio gốc",
                 ft.Column([
@@ -1824,18 +2216,149 @@ class AppDesktop:
         _mo_file(GOC_APP)
         self._tai_test_bug()
 
+    # ---------- plugin & môi trường ----------
+    def _doi_xem_plugin(self, mo=None):
+        self._plugin_mo = (not self._plugin_mo) if mo is None else bool(mo)
+        self._khung_plugin_chi_tiet.visible = self._plugin_mo
+        try:
+            self._nut_xem_plugin.content.controls[-1].value = (
+                "Thu gọn" if self._plugin_mo else "Xem chi tiết")
+        except Exception:
+            pass
+        try:
+            self.page.update()
+        except Exception:
+            pass
+
+    def _cap_nhat_ui_plugin(self, kq):
+        muc = list((kq or {}).get("muc") or [])
+        tt_ov = be.trang_thai_openvoice()
+        muc.append({
+            "ma": "openvoice",
+            "ten": "OpenVoice (tùy chọn cho Bước 2b)",
+            "trang_thai": "ok" if tt_ov.get("da_cai") else "tuy_chon",
+            "mo_ta": (f"Đã sẵn sàng ({tt_ov.get('checkpoint_mb', 0)} MB)"
+                      if tt_ov.get("da_cai") else "Chưa cài — bấm Cài OpenVoice ở Tab 2 nếu dùng"),
+            "bat_buoc": False,
+        })
+        try:
+            obs_info = be.kiem_tra_obs()
+            obs_co = bool(obs_info.get("co_obs"))
+            obs_msg = (f"Đã thấy obs64.exe ({obs_info.get('obs_exe')})"
+                       if obs_co else "Chưa thấy OBS Studio (cài khi phát live Tab 4)")
+        except Exception:
+            obs_co = False
+            obs_msg = "Chưa kiểm tra OBS"
+        muc.append({
+            "ma": "obs",
+            "ten": "OBS Studio (phát live Tab 4)",
+            "trang_thai": "ok" if obs_co else "tuy_chon",
+            "mo_ta": obs_msg,
+            "bat_buoc": False,
+        })
+        can_cai = list((kq or {}).get("can_cai") or [])
+        hang = []
+        for item in muc:
+            st = item.get("trang_thai", "ok")
+            if st == "ok":
+                ic_name, ic_color = ft.Icons.CHECK_CIRCLE, MAU_OK
+            elif st == "thieu":
+                ic_name, ic_color = ft.Icons.ERROR_OUTLINE, MAU_LOI
+            elif st == "canh_bao":
+                ic_name, ic_color = ft.Icons.WARNING_AMBER, MAU_CANH_BAO
+            else:
+                ic_name, ic_color = ft.Icons.INFO_OUTLINE, MAU_CHU_MO
+            hang.append(ft.Row([
+                ft.Icon(ic_name, size=18, color=ic_color),
+                ft.Text(f"{item['ten']}: ", size=13,
+                        weight=ft.FontWeight.BOLD, color=MAU_CHU),
+                ft.Text(item.get("mo_ta", ""), size=13, color=ic_color
+                        if st == "thieu" else MAU_CHU_MO, expand=True),
+            ], spacing=6, vertical_alignment=ft.CrossAxisAlignment.CENTER))
+        self._plugin_ds.controls = hang
+        if can_cai:
+            self.lbl_trang_thai_plugin.value = f"Plugin: thiếu {len(can_cai)}"
+            self.lbl_plugin_tom_tat.value = (
+                f"Phát hiện {len(can_cai)} thành phần bắt buộc còn thiếu/lỗi — "
+                "app sẽ tự cài ngay trong nhật ký bên dưới.")
+            self._doi_xem_plugin(True)
+        else:
+            self.lbl_trang_thai_plugin.value = "Plugin: đầy đủ"
+            self.lbl_plugin_tom_tat.value = (
+                "Đủ plugin lõi (VC++ x64 ✓ • FFmpeg ✓ • AI & Audio ✓ • "
+                + ("OpenVoice ✓" if tt_ov.get("da_cai") else "OpenVoice: tùy chọn")
+                + ").")
+        try:
+            self.page.update()
+        except Exception:
+            pass
+
+    def _quet_plugin_nen(self, tu_dong_cai=True):
+        launcher = _nap_launcher()
+        if launcher is None:
+            return
+        try:
+            kq = launcher.quet_moi_truong_plugin([sys.executable])
+        except Exception as ex:
+            be.ghi_log(f"Cảnh báo quét plugin: {ex}")
+            return
+        self.ui(lambda k=kq: self._cap_nhat_ui_plugin(k))
+        if tu_dong_cai and kq.get("can_cai"):
+            self._cai_plugin_thieu(tu_dong=True)
+
+    def _cai_plugin_thieu(self, tu_dong=False):
+        launcher = _nap_launcher()
+        if launcher is None:
+            self._thong_bao("Không thấy mo-app.py để quét/cài plugin.")
+            return
+        if not self._log_mo:
+            self.ui(lambda: self._doi_nhat_ky() if not self._log_mo else None)
+
+        def _viec():
+            ma_tt = be.tao_tien_trinh("Quét & tự cài plugin còn thiếu")
+            dung_evt = threading.Event()
+            try:
+                def _on_dong(msg):
+                    if be.TIEN_TRINH.get("dung_theo_yeu_cau"):
+                        dung_evt.set()
+                    be.ghi_log(msg)
+
+                def _dang_ky(p):
+                    be.TIEN_TRINH["proc"] = p
+
+                kq = launcher.cai_tat_ca_thieu(
+                    [sys.executable],
+                    on_dong=_on_dong,
+                    dung_event=dung_evt,
+                    dang_ky_proc=_dang_ky,
+                    ep_cai=False,
+                )
+                be.ket_thuc_tien_trinh(ma_tt, ok=True)
+                self.ui(lambda k=kq: self._cap_nhat_ui_plugin(k))
+                if not tu_dong:
+                    be.ghi_log("[OK] Đã kiểm tra và cài xong các plugin còn thiếu.")
+                return {"plugin": kq.get("can_cai", [])}
+            except Exception as ex:
+                be.ket_thuc_tien_trinh(ma_tt, ok=False)
+                raise RuntimeError(f"Cài plugin lỗi: {ex}") from ex
+
+        self._chay_viec("cai-plugin", _viec)
+
     # ---------- khởi động + vòng cập nhật ----------
     def _khoi_dong_backend(self):
+        _bat_chuyen_log_vao_app()
         for thu_muc in (be.LAM_VIEC, be.THU_MUC_GIONG, be.THU_MUC_BIEN_TAU,
                         be.THU_MUC_MUX, be.THU_MUC_MAU_OV, be.THU_MUC_REN_OV,
                         be.THU_MUC_TEST_BUG):
             os.makedirs(thu_muc, exist_ok=True)
         be.khoi_phuc_du_lieu()
-        be.ghi_log(f"App hợp nhất desktop v{PHIEN_BAN_DESKTOP} đã mở. "
+        be.ghi_log(f"App hợp nhất desktop v{PHIEN_BAN_DESKTOP} đã mở (ẩn CMD). "
                    "Làm theo thứ tự tab 1 → 2 → 3 → 4.")
         if os.environ.get("APP_HOP_NHAT_KHONG_NAP_TRUOC") != "1":
             threading.Thread(target=be.nap_truoc_model,
                              daemon=True).start()
+            threading.Thread(target=self._quet_plugin_nen,
+                             args=(True,), daemon=True).start()
         # Tu don video da dung 1 lan o nen khi mo app (v1.6.2).
         threading.Thread(target=be.tu_don_video_khi_mo_app,
                          daemon=True).start()

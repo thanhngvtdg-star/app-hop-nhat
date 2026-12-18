@@ -612,7 +612,11 @@ def tach_audio(duong_vao, duong_ra):
             "-map", "0:a:0", "-vn", "-ac", "1", "-ar", "16000",
             "-c:a", "pcm_s16le", duong_ra]
     try:
-        r = subprocess.run(lenh, capture_output=True, text=True, timeout=1800)
+        kw = ({"creationflags": subprocess.CREATE_NO_WINDOW}
+              if os.name == "nt" and hasattr(subprocess, "CREATE_NO_WINDOW")
+              else {})
+        r = subprocess.run(lenh, capture_output=True, text=True, timeout=1800,
+                           **kw)
     except subprocess.TimeoutExpired:
         print("LOI: ffmpeg tach audio qua 30 phut, da dung.")
         print("  Kiem tra lai file dau vao (qua dai/hong?).")
@@ -634,8 +638,11 @@ def in_fingerprint(path):
     if shutil.which("fpcalc") is None:
         return None
     try:
+        kw = ({"creationflags": subprocess.CREATE_NO_WINDOW}
+              if os.name == "nt" and hasattr(subprocess, "CREATE_NO_WINDOW")
+              else {})
         r = subprocess.run(["fpcalc", path], capture_output=True, text=True,
-                           timeout=120)
+                           timeout=120, **kw)
         for dong in r.stdout.splitlines():
             if dong.startswith("FINGERPRINT="):
                 return dong.split("=", 1)[1].strip()

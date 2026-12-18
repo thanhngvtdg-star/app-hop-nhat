@@ -32,6 +32,12 @@ import wave
 import numpy as np
 
 MAX_DOAN = 5.5      # giay: cum dai hon thi cat o khoang lang lon nhat ben trong
+
+
+def _kw_khong_cua_so():
+    if os.name == "nt" and hasattr(subprocess, "CREATE_NO_WINDOW"):
+        return {"creationflags": subprocess.CREATE_NO_WINDOW}
+    return {}
 MIN_DOAN = 1.5      # giay: cum ngan hon thi gop voi cum ke neu du cho
 GOP_TOI_DA = 6.5    # giay: gioi han khi gop cum ngan
 
@@ -149,7 +155,8 @@ def doc_audio_16k(duong):
     try:
         ket = subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", duong,
                               "-vn", "-ar", "16000", "-ac", "1", tmp],
-                             capture_output=True, text=True, timeout=900)
+                             capture_output=True, text=True, timeout=900,
+                             **_kw_khong_cua_so())
         if ket.returncode != 0:
             raise RuntimeError(
                 "ffmpeg khong doc duoc tieng tu file (file hong hoac "

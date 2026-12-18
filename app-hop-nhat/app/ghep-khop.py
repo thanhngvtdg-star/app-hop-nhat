@@ -28,6 +28,12 @@ import wave
 import numpy as np
 
 SR = 24000
+
+
+def _kw_khong_cua_so():
+    if os.name == "nt" and hasattr(subprocess, "CREATE_NO_WINDOW"):
+        return {"creationflags": subprocess.CREATE_NO_WINDOW}
+    return {}
 LECH_TOI_DA = 0.12   # giay: lech hon thi keo lai bang rubberband
 FADE = 0.02          # giay fade 2 dau doan
 
@@ -49,7 +55,8 @@ def doc_wav_24k(duong):
     try:
         ket = subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", duong,
                               "-vn", "-ar", str(SR), "-ac", "1", tmp],
-                             capture_output=True, text=True, timeout=900)
+                             capture_output=True, text=True, timeout=900,
+                             **_kw_khong_cua_so())
         if ket.returncode != 0:
             raise RuntimeError(
                 "ffmpeg khong doc duoc tieng tu file (file hong hoac "
@@ -93,7 +100,8 @@ def keo_do_dai(audio, muc_tieu_giay):
             ["ffmpeg", "-y", "-v", "error", "-i", tmp_in,
              "-filter:a", f"rubberband=tempo={tempo:.6f}",
              "-ar", str(SR), "-ac", "1", tmp_out],
-            capture_output=True, text=True, timeout=300)
+            capture_output=True, text=True, timeout=300,
+            **_kw_khong_cua_so())
         if ket.returncode != 0:
             raise RuntimeError("ffmpeg rubberband loi: "
                                + re.sub(r"\[[^\]]*@[^\]]*\]\s*", "",

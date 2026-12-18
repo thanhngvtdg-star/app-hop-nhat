@@ -57,6 +57,12 @@ os.environ.setdefault("TORCH_COMPILE_DISABLE", "1")
 os.environ.setdefault("USE_HUB_KERNELS", "NO")
 
 GOC = os.path.dirname(os.path.abspath(__file__))          # app/
+
+
+def _kw_khong_cua_so():
+    if os.name == "nt" and hasattr(subprocess, "CREATE_NO_WINDOW"):
+        return {"creationflags": subprocess.CREATE_NO_WINDOW}
+    return {}
 GOC_APP = os.path.dirname(GOC)                            # goc app
 # ffmpeg kem app (v1.5.3, di dong may moi): ban exe kem thu muc
 # ffmpeg/ (ffmpeg.exe + ffprobe.exe) canh goc app — dua len dau PATH
@@ -1125,7 +1131,7 @@ def _co_luong_video(duong_file):
             ["ffprobe", "-v", "error", "-select_streams", "v:0",
              "-show_entries", "stream=codec_type", "-of", "csv=p=0",
              duong_file],
-            capture_output=True, text=True, timeout=30)
+            capture_output=True, text=True, timeout=30, **_kw_khong_cua_so())
         return bool(ket.stdout.strip())
     except Exception:
         return True
@@ -1150,7 +1156,8 @@ def ghep_video(file_goc, duong_audio):
              "-i", duong_audio, "-map", "0:v:0", "-map", "1:a:0",
              "-c:v", "copy", "-c:a", "aac", "-b:a", "192k",
              "-movflags", "+faststart", duong_ra],
-            check=True, capture_output=True, text=True, timeout=600)
+            check=True, capture_output=True, text=True, timeout=600,
+            **_kw_khong_cua_so())
     except Exception as e:
         ghi_log(f"Khong mux duoc video ({e}) - dung audio-khop.wav "
                 "mux tay nhu cu.")
@@ -1335,7 +1342,8 @@ def viec_doc_clone(ten_file_mau, loi_mau, giu_nen, num_step=32):
     ref_wav = os.path.join(LAM_VIEC, "giong-clone.wav")
     ket = subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", goc_mau,
                           "-vn", "-ar", "24000", "-ac", "1", ref_wav],
-                         capture_output=True, text=True, timeout=300)
+                         capture_output=True, text=True, timeout=300,
+                         **_kw_khong_cua_so())
     if ket.returncode != 0:
         raise RuntimeError("ffmpeg chuan hoa mau clone loi: "
                            + (ket.stderr or "").strip()[-500:])
@@ -1367,7 +1375,8 @@ def _python_openvoice():
     elif os.name == "nt":
         try:
             kq = subprocess.run(["py", "-3.10", "--version"],
-                                capture_output=True, text=True, timeout=30)
+                                capture_output=True, text=True, timeout=30,
+                                **_kw_khong_cua_so())
             if kq.returncode == 0:
                 cmd = ["py", "-3.10"]
         except Exception:
@@ -1431,7 +1440,8 @@ def _chay_lenh_stream(cmd, mo_ta, on_dong=None):
     try:
         proc = subprocess.Popen(
             cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-            text=True, encoding="utf-8", errors="replace")
+            text=True, encoding="utf-8", errors="replace",
+            **_kw_khong_cua_so())
     except FileNotFoundError as e:
         raise RuntimeError(f"Khong chay duoc lenh ({e}): {cmd[0]}") from e
     TIEN_TRINH["proc"] = proc
@@ -1582,7 +1592,8 @@ def _cai_openvoice_that(ma_tt):
     kq = subprocess.run(py + ["-c", "import torch; "
                              "print(torch.__version__, "
                              "torch.cuda.is_available())"],
-                        capture_output=True, text=True, timeout=300)
+                        capture_output=True, text=True, timeout=300,
+                        **_kw_khong_cua_so())
     if kq.returncode != 0:
         ghi_log("Python OpenVoice chua co torch - dang cai torch "
                 "2.4.1 CUDA 12.1 (tai lau, chi 1 lan)...")
@@ -1690,7 +1701,8 @@ def viec_ren_openvoice(mau_chon, tau):
     ket = subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", file_goc,
                           "-vn", "-ar", "24000", "-ac", "1",
                           "-c:a", "pcm_s16le", goc_wav],
-                         capture_output=True, text=True, timeout=600)
+                         capture_output=True, text=True, timeout=600,
+                         **_kw_khong_cua_so())
     if ket.returncode != 0 or not os.path.isfile(goc_wav):
         raise RuntimeError("ffmpeg tach audio goc loi: "
                            + (ket.stderr or "").strip()[-500:])
@@ -2097,7 +2109,8 @@ def viec_nhan_ban(ten_giong, so_ban):
     try:
         tien_trinh = subprocess.Popen(
             lenh, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-            text=True, encoding="utf-8", errors="replace")
+            text=True, encoding="utf-8", errors="replace",
+            **_kw_khong_cua_so())
     except Exception:
         ket_thuc_tien_trinh(ma_tt, ok=False)
         raise
@@ -2550,7 +2563,8 @@ def _obs_dang_chay():
     try:
         p = subprocess.run(
             ["tasklist", "/FI", "IMAGENAME eq obs64.exe", "/NH"],
-            capture_output=True, text=True, timeout=10)
+            capture_output=True, text=True, timeout=10,
+            **_kw_khong_cua_so())
         return "obs64.exe" in (p.stdout or "").lower()
     except Exception:
         return False
@@ -2646,7 +2660,8 @@ def _thu_muc_python_cho_obs():
             kq = subprocess.run(
                 ["py", phien_ban, "-c",
                  "import sys; print(sys.executable)"],
-                capture_output=True, text=True, timeout=15)
+                capture_output=True, text=True, timeout=15,
+                **_kw_khong_cua_so())
             if kq.returncode == 0 and (kq.stdout or "").strip():
                 ung_vien.append(kq.stdout.strip().splitlines()[-1].strip())
         except Exception:

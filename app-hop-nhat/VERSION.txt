@@ -1,3 +1,26 @@
+app-hop-nhat-1.8.0 — 18/12/2026
+
+Thay doi v1.8.0 (an hoan toan cua so CMD + giao dien Flet tu phat hien & cai plugin):
+- An cua so CMD khi mo va su dung app:
+  + _bootstrap_exe (app/app-desktop.py) dung pythonw.exe + co CREATE_NO_WINDOW;
+    toan bo tien trinh con (pip, ffmpeg, ffprobe, nvidia-smi, worker DSP/
+    OpenVoice, py -3.10, tasklist) trong mo-app.py, app/giao-dien.py,
+    app/chep-loi.py, app/ghep-khop.py, app/doi_nhan_nha.py deu an cua so CMD.
+- Moi thu hien ngay trong cua so app Flet:
+  + Lan dau hoac khi thieu/loi plugin, mo ngay cua so Flet "Chuan bi moi
+    truong & Plugin" (thanh tien trinh + nhat ky cai dat truc tiep trong app,
+    nut Dung sach se, tu mo app chinh khi xong).
+  + Chuyen huong stdout/stderr vao Nhat ky ky thuat trong app (_TuyenGhiLogApp)
+    de tqdm/Whisper/OmniVoice khong loi NoneType khi chay duoi pythonw.exe.
+- Tu phat hien & tu cai plugin con thieu:
+  + mo-app.py: kiem tra Microsoft VC++ Redistributable x64 (tu tai & cai tu
+    aka.ms khi may moi thieu), kiem tra metadata + import that tung nhom goi
+    trong GOI_THU_VIEN (chi cai nhom thieu/loi), tu don cache .flet bi hong,
+    kiem tra Windows LongPathsEnabled va GPU/CUDA cu126/cu128.
+  + Tab 1 & thanh trang thai co muc "Moi truong & Plugin" quet nen luc mo app
+    va tu cai phan thieu ngay trong app (gom VC++, AI/Audio, PyTorch CUDA,
+    hien trang thai OpenVoice/OBS).
+
 app-hop-nhat-1.7.7 — 18/12/2026
 
 Thay doi v1.7.7 (chong ngat pip 3221225786 + hien tien do cai thu vien):

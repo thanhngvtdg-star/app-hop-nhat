@@ -320,6 +320,43 @@ class TestCoreLogic(unittest.TestCase):
         finally:
             be.subprocess.Popen = orig_popen
 
+    def test_python_gui_and_don_flet_client_hong(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            py_dir = os.path.join(tmp, "python-nhung")
+            os.makedirs(py_dir, exist_ok=True)
+            py_exe = os.path.join(py_dir, "python.exe")
+            pyw_exe = os.path.join(py_dir, "pythonw.exe")
+            with open(py_exe, "wb") as f:
+                f.write(b"MZ")
+            with open(pyw_exe, "wb") as f:
+                f.write(b"MZ")
+            gui_cmd = self.mo_mod.python_gui([py_exe])
+            if os.name == "nt":
+                self.assertEqual(gui_cmd, [pyw_exe])
+                self.assertIn("creationflags", self.mo_mod.kw_khong_cua_so())
+            else:
+                self.assertEqual(gui_cmd, [py_exe])
+
+            # Test cleanup of broken .flet client directories without touching valid ones
+            orig_expand = os.path.expanduser
+            try:
+                self.mo_mod.os.path.expanduser = lambda _p: tmp
+                client_root = os.path.join(tmp, ".flet", "client")
+                bad_dir = os.path.join(client_root, "flet-desktop-full-1.1.2", "flet")
+                good_dir = os.path.join(client_root, "flet-desktop-full-ok", "flet")
+                os.makedirs(bad_dir, exist_ok=True)
+                os.makedirs(good_dir, exist_ok=True)
+                with open(os.path.join(bad_dir, "flet.exe"), "wb") as f:
+                    f.write(b"tiny")
+                with open(os.path.join(good_dir, "flet.exe"), "wb") as f:
+                    f.write(b"X" * (120 * 1024))
+                removed = self.mo_mod.don_flet_client_hong()
+                self.assertEqual(removed, 1)
+                self.assertFalse(os.path.exists(os.path.join(client_root, "flet-desktop-full-1.1.2")))
+                self.assertTrue(os.path.exists(os.path.join(client_root, "flet-desktop-full-ok")))
+            finally:
+                self.mo_mod.os.path.expanduser = orig_expand
+
 
 if __name__ == "__main__":
     unittest.main()
