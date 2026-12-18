@@ -1,3 +1,16 @@
+app-hop-nhat-1.8.1 — 18/12/2026
+
+Thay doi v1.8.1 (sua loi SSL CERTIFICATE_VERIFY_FAILED + chia se Flet client tren may moi):
+- app/app-desktop.py:
+  + _tim_flet_view_path() giai nen va truyen FLET_VIEW_PATH tu Flet client
+    dong goi san trong App-Hop-Nhat.exe sang python-nhung, giup may moi mo
+    ngay khong can tai lai 200MB tu GitHub (tranh loi SSL va tiet kiem thoi gian).
+  + _chuan_bi_ssl_certifi() tu nap certifi CA bundle cho SSL_CERT_FILE /
+    REQUESTS_CA_BUNDLE tren may Windows moi chua cap nhat chung chi goc.
+  + Goi page.update() ngay khi dung man hinh chuan bi de het dung "Working...".
+- mo-app.py & app/giao-dien.py: them certifi vao GOI_THU_VIEN va fallback curl.exe
+  khi tai VC++ x64.
+
 app-hop-nhat-1.8.0 — 18/12/2026
 
 Thay doi v1.8.0 (an hoan toan cua so CMD + giao dien Flet tu phat hien & cai plugin):

@@ -55,6 +55,15 @@ from urllib.parse import urlparse, parse_qs, unquote
 os.environ.setdefault("TORCH_COMPILE_DISABLE", "1")
 # Tranh loi 429 HuggingFace cho kernels-community/rotary trong transformers >=5.x
 os.environ.setdefault("USE_HUB_KERNELS", "NO")
+if not os.environ.get("SSL_CERT_FILE"):
+    try:
+        import certifi as _certifi
+        _ca = _certifi.where()
+        if _ca and os.path.isfile(_ca):
+            os.environ["SSL_CERT_FILE"] = _ca
+            os.environ.setdefault("REQUESTS_CA_BUNDLE", _ca)
+    except Exception:
+        pass
 
 GOC = os.path.dirname(os.path.abspath(__file__))          # app/
 

@@ -48,7 +48,7 @@ os.environ.setdefault("USE_HUB_KERNELS", "NO")
 
 CONG = os.environ.get("APP_HOP_NHAT_CONG", "8765")
 GOI_THU_VIEN = [
-    ["faster-whisper", "soundfile", "numpy", "omnivoice"],
+    ["certifi", "faster-whisper", "soundfile", "numpy", "omnivoice"],
     # Giao dien desktop Flet (v1.6.0): cung ban voi panel Thanh.ngvt cu.
     ["flet==1.1.2"],
     ["setuptools<81", "pyworld", "praat-parselmouth"],
@@ -148,6 +148,22 @@ def _doc_vcpp_x64():
     return False, "Thieu Microsoft VC++ 2015-2022 Redistributable (x64)"
 
 
+def _chuan_bi_ssl_certifi():
+    """Dung CA bundle cua certifi khi Windows moi chua cap nhat chung chi."""
+    if os.environ.get("SSL_CERT_FILE") and os.path.isfile(os.environ["SSL_CERT_FILE"]):
+        return os.environ["SSL_CERT_FILE"]
+    try:
+        import certifi
+        ca = certifi.where()
+        if ca and os.path.isfile(ca):
+            os.environ["SSL_CERT_FILE"] = ca
+            os.environ["REQUESTS_CA_BUNDLE"] = ca
+            return ca
+    except Exception:
+        pass
+    return None
+
+
 def cai_vcpp_x64(on_dong=None):
     """Tai va cai Microsoft VC++ Redistributable x64 khi may moi chua co."""
     if os.name != "nt":
@@ -165,20 +181,35 @@ def cai_vcpp_x64(on_dong=None):
 
     _log("Dang tai Microsoft VC++ 2015-2022 Redistributable (x64)...")
     try:
-        req = urllib.request.Request(url, headers={"User-Agent": "AppHopNhat/1.7"})
-        with urllib.request.urlopen(req, timeout=120) as resp, open(tam, "wb") as out:
-            tong = int(resp.headers.get("Content-Length") or 0)
-            da_tai = 0
-            moc = 0
-            while True:
-                buf = resp.read(262144)
-                if not buf:
-                    break
-                out.write(buf)
-                da_tai += len(buf)
-                if tong > 0 and (da_tai * 100 // tong) >= moc + 20:
-                    moc = da_tai * 100 // tong
-                    _log(f"Dang tai VC++ x64: {moc}% ({da_tai // 1048576}/{tong // 1048576} MB)")
+        import ssl
+        ca = _chuan_bi_ssl_certifi()
+        ctx = ssl.create_default_context(cafile=ca) if ca else None
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": "AppHopNhat/1.8"})
+            with urllib.request.urlopen(req, timeout=120, context=ctx) as resp, open(tam, "wb") as out:
+                tong = int(resp.headers.get("Content-Length") or 0)
+                da_tai = 0
+                moc = 0
+                while True:
+                    buf = resp.read(262144)
+                    if not buf:
+                        break
+                    out.write(buf)
+                    da_tai += len(buf)
+                    if tong > 0 and (da_tai * 100 // tong) >= moc + 20:
+                        moc = da_tai * 100 // tong
+                        _log(f"Dang tai VC++ x64: {moc}% ({da_tai // 1048576}/{tong // 1048576} MB)")
+        except Exception as err_ssl:
+            # Windows moi doi khi thieu chung chi goc cho urllib -> thu curl.exe san cua Windows
+            curl = shutil.which("curl.exe") or shutil.which("curl")
+            if not curl:
+                raise err_ssl
+            _log(f"Thu tai VC++ x64 bang curl ({err_ssl})...")
+            r = subprocess.run([curl, "-fL", "-o", tam, url],
+                               capture_output=True, text=True, timeout=180,
+                               **kw_khong_cua_so())
+            if r.returncode != 0 or not os.path.isfile(tam):
+                raise RuntimeError(f"Tai VC++ x64 loi ({r.returncode}): {err_ssl}") from err_ssl
         _log("Dang cai VC++ 2015-2022 x64 (vui long xac nhan UAC neu Windows hoi)...")
         ket = subprocess.run(
             [tam, "/install", "/passive", "/norestart"],
@@ -523,8 +554,8 @@ def _don_tam_site_packages(python):
 
 
 _NHOM_KIEM_TRA_IMPORT = [
-    (["faster-whisper", "soundfile", "numpy", "omnivoice"],
-     ["faster_whisper", "soundfile", "numpy", "omnivoice"]),
+    (["certifi", "faster-whisper", "soundfile", "numpy", "omnivoice"],
+     ["certifi", "faster_whisper", "soundfile", "numpy", "omnivoice"]),
     (["flet==1.1.2"], ["flet"]),
     (["setuptools<81", "pyworld", "praat-parselmouth"],
      ["setuptools", "pyworld", "parselmouth"]),

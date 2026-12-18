@@ -39,9 +39,28 @@ import time
 import traceback
 import zipfile
 
-PHIEN_BAN_DESKTOP = "1.8.0"
+PHIEN_BAN_DESKTOP = "1.8.1"
 os.environ.setdefault("TORCH_COMPILE_DISABLE", "1")
 os.environ.setdefault("USE_HUB_KERNELS", "NO")
+
+
+def _chuan_bi_ssl_certifi():
+    """Dat SSL_CERT_FILE/REQUESTS_CA_BUNDLE theo certifi cho may Windows moi."""
+    if os.environ.get("SSL_CERT_FILE") and os.path.isfile(os.environ["SSL_CERT_FILE"]):
+        return os.environ["SSL_CERT_FILE"]
+    try:
+        import certifi
+        ca = certifi.where()
+        if ca and os.path.isfile(ca):
+            os.environ["SSL_CERT_FILE"] = ca
+            os.environ["REQUESTS_CA_BUNDLE"] = ca
+            return ca
+    except Exception:
+        pass
+    return None
+
+
+_chuan_bi_ssl_certifi()
 
 
 def _thu_muc_goc_app():
@@ -114,6 +133,39 @@ def _kiem_tra():
     return 0
 
 
+def _tim_flet_view_path(launcher):
+    """Tai su dung Flet client dong goi san trong App-Hop-Nhat.exe hoac cache
+    cuc bo (tranh python-nhung phai tai lai tu GitHub gay loi SSL tren may moi)."""
+    if os.environ.get("FLET_VIEW_PATH"):
+        p = os.environ["FLET_VIEW_PATH"]
+        if os.path.isfile(os.path.join(p, "flet.exe")):
+            return p
+    if launcher is not None:
+        try:
+            launcher.don_flet_client_hong()
+        except Exception:
+            pass
+    try:
+        import flet_desktop as _fd
+        cache_dir = _fd.ensure_client_cached()
+        flet_dir = os.path.join(str(cache_dir), "flet")
+        if os.path.isfile(os.path.join(flet_dir, "flet.exe")):
+            return flet_dir
+    except Exception:
+        pass
+    goc_client = os.path.join(os.path.expanduser("~"), ".flet", "client")
+    if os.path.isdir(goc_client):
+        try:
+            for entry in os.scandir(goc_client):
+                if entry.is_dir():
+                    cand = os.path.join(entry.path, "flet")
+                    if os.path.isfile(os.path.join(cand, "flet.exe")):
+                        return cand
+        except OSError:
+            pass
+    return None
+
+
 def _chay_app_chinh_tu_launcher(launcher, python):
     """Mo app/app-desktop.py bang pythonw.exe (khong cua so CMD).
     Tra ve (ok: bool, ma_thoat: int, chi_tiet_loi: str)."""
@@ -122,6 +174,26 @@ def _chay_app_chinh_tu_launcher(launcher, python):
         return False, 1, f"Không thấy {desktop} — giải nén thiếu thư mục app/ cạnh exe?"
     moi_truong = dict(os.environ)
     moi_truong["APP_HOP_NHAT_DESKTOP_SAN_SANG"] = "1"
+    flet_dir = _tim_flet_view_path(launcher)
+    if flet_dir:
+        moi_truong["FLET_VIEW_PATH"] = flet_dir
+    ca = _chuan_bi_ssl_certifi()
+    if ca:
+        moi_truong.setdefault("SSL_CERT_FILE", ca)
+        moi_truong.setdefault("REQUESTS_CA_BUNDLE", ca)
+    elif python:
+        try:
+            kq_ca = subprocess.run(
+                python + ["-c", "import certifi; print(certifi.where())"],
+                capture_output=True, text=True, timeout=10,
+                **launcher.kw_khong_cua_so())
+            if kq_ca.returncode == 0:
+                ca_py = (kq_ca.stdout or "").strip().splitlines()[-1].strip()
+                if ca_py and os.path.isfile(ca_py):
+                    moi_truong["SSL_CERT_FILE"] = ca_py
+                    moi_truong["REQUESTS_CA_BUNDLE"] = ca_py
+        except Exception:
+            pass
     cmd = launcher.python_gui(python) + [desktop]
     os.makedirs(THU_MUC_TEST_BUG, exist_ok=True)
     log_tam = os.path.join(THU_MUC_TEST_BUG, ".boot-last.log")
@@ -419,6 +491,7 @@ def _chay_man_hinh_chuan_bi_flet(launcher, python, loi_ban_dau=""):
             ),
             ft.Row([nut_dung, nut_thu_lai, nut_mo_app], spacing=10),
         ], spacing=12, expand=True))
+        page.update()
         _chay_cai(ep_cai="--ep-cai" in sys.argv)
 
     ft.run(_setup_main)
