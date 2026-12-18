@@ -1,3 +1,25 @@
+app-hop-nhat-1.7.6 — 18/12/2026
+
+Thay doi v1.7.6 (nang cap test/CI theo chuan GitHub + quet loi & toi uu toan bo app):
+- Quet tinh bang Ruff (E9, F, B, W6) & sua toan bo canh bao tim thay:
+  + obs/obs-tron-app.py: khoa bien vong lap (B023) trong _chon_greedy_theo_vi_tri
+    va don bien thua _i (B007).
+  + app/chep-loi.py: chan NaN/inf va bo cum 0.0s sau khi lam tron 3 so thap phan
+    (do Hypothesis fuzzing phat hien) de tranh loi "Bang doan khong hop le".
+  + app/worker-openvoice-goc.py: fix lambda default B008 va import thua.
+  + app/giao-dien.py, mo-app.py, doc-omnivoice.py, doi_nhan_nha.py: chuan hoa
+    chuoi exception `raise ... from err`, `zip(..., strict=...)`, bo import/bien thua.
+- Toi uu giao dien AppDesktop (app/app-desktop.py):
+  + Cache chu ky bang doan (`_sig_bang_doan`) trong `_ve_bang_doan()` va `_luu_doan()`
+    de khong dung lai hang tram TextField khi du lieu khong doi (het giat/mat con tro).
+  + Truyen thang `ds_tt` vao `_ve_tien_trinh(ds)` trong `_vong_cap_nhat()` giam khoa lock.
+- Nang cap he thong test & CI/CD (pyproject.toml, tests/test_advanced.py,
+  .github/workflows/build-app-hop-nhat.yml):
+  + Bo 20 test tu dong (Pytest + Hypothesis fuzz + DSP Praat/WORLD + OBS anti-replay
+    mock + Flet AppDesktop UI callback test) + quet Ruff truoc khi build.
+  + Dong goi bang Minionguyjpro/Inno-Setup-Action@v1.2.2 va chay test E2E cai dat
+    /VERYSILENT -> chay App-Hop-Nhat.exe --kiem-tra -> go cai dat ngay tren Windows CI.
+
 app-hop-nhat-1.7.5 — 14/12/2026
 
 Thay doi v1.7.5 (nut Dung ngay + chon num_step + dong goi chuyen may + Mo OBS):

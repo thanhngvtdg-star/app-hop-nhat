@@ -1043,7 +1043,7 @@ def _chon_greedy_theo_vi_tri(nguon, so_doan, da_dung_vi_tri, cap_cam_nguon,
     pattern) nen am thanh van khac vong cu."""
     nguon_da_dung_vi_tri = nguon_da_dung_vi_tri or {}
     lua_chon = []
-    for i in range(so_doan):
+    for _i in range(so_doan):
         if not lua_chon:
             # Doan dau (vi tri 0): uu tien nguon it dung nhat o vi tri 0.
             dem0 = nguon_da_dung_vi_tri.get(0, {})
@@ -1060,15 +1060,15 @@ def _chon_greedy_theo_vi_tri(nguon, so_doan, da_dung_vi_tri, cap_cam_nguon,
         # Nguon ung vien se nam o vi tri vi_tri + 1 tren timeline.
         dem_nguon_i = nguon_da_dung_vi_tri.get(vi_tri + 1, {})
 
-        def _diem(s):
-            c = (truoc, s)
+        def _diem(s, _truoc=truoc, _cam_i=cam_i, _dem_nguon_i=dem_nguon_i):
+            c = (_truoc, s)
             if c in cap_cam_nguon:
-                return (1, 0, dem_nguon_i.get(s, 0))
+                return (1, 0, _dem_nguon_i.get(s, 0))
             # (a) cap (truoc, s) da dung o vi tri nay -> tranh truoc
             #     (quy tac cu, giu uu tien cao nhat);
             # (b) trong so cap chua dung, uu tien cap it dung nhat;
             # (c) roi moi den nguon it dung nhat o vi tri sap chon.
-            return (0, cam_i.get(c, 0), dem_nguon_i.get(s, 0))
+            return (0, _cam_i.get(c, 0), _dem_nguon_i.get(s, 0))
         ung.sort(key=_diem)
         tot_nhat = _diem(ung[0])
         ung = [s for s in ung if _diem(s) == tot_nhat]

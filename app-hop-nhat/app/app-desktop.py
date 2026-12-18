@@ -39,7 +39,7 @@ import time
 import traceback
 import zipfile
 
-PHIEN_BAN_DESKTOP = "1.7.5"
+PHIEN_BAN_DESKTOP = "1.7.6"
 os.environ.setdefault("TORCH_COMPILE_DISABLE", "1")
 os.environ.setdefault("USE_HUB_KERNELS", "NO")
 
@@ -247,6 +247,7 @@ class AppDesktop:
         self._file_goc_da_chon = None  # đường dẫn trong du-lieu/video-goc
         self._file_mau_clone = None
         self._o_doan = []             # TextField từng đoạn
+        self._sig_bang_doan = None    # cache tránh dựng lại hàng trăm ô khi không đổi
         self._tick_giong_mau = {}     # tên -> Checkbox
         self._tick_mau_ov = {}        # (tên, nguồn) -> Checkbox
         self._tick_da_ren = {}        # tên -> Checkbox
@@ -739,6 +740,11 @@ class AppDesktop:
         with be.KHOA:
             cum = [dict(d) for d in be.DU_LIEU["cum"]]
             ten_file = os.path.basename(be.DU_LIEU.get("file_goc") or "")
+        sig = (ten_file, tuple(
+            (d.get("start"), d.get("end"), d.get("text")) for d in cum))
+        if sig == self._sig_bang_doan:
+            return
+        self._sig_bang_doan = sig
         self._o_doan = []
         hang = []
         for i, d in enumerate(cum):
@@ -781,12 +787,15 @@ class AppDesktop:
     def _luu_doan(self):
         with be.KHOA:
             cum = [dict(d) for d in be.DU_LIEU["cum"]]
+            ten_file = os.path.basename(be.DU_LIEU.get("file_goc") or "")
         if len(cum) != len(self._o_doan):
             return
-        for d, o in zip(cum, self._o_doan):
+        for d, o in zip(cum, self._o_doan, strict=True):
             d["text"] = o.value or ""
         with be.KHOA:
             be.DU_LIEU["cum"] = cum
+        self._sig_bang_doan = (ten_file, tuple(
+            (d.get("start"), d.get("end"), d.get("text")) for d in cum))
         be.luu_du_lieu()
 
     # ---------- tab 2: Tạo giọng ----------
@@ -1533,7 +1542,6 @@ class AppDesktop:
             "Dung lượng da-mux: bấm Tải lại trạng thái live để xem.",
             size=14, color=MAU_CHU)
         self._don_video_ket_qua = ft.Column([], spacing=6)
-        duong_script = os.path.join(GOC_APP, "obs", "obs-tron-app.py")
         return self._cot_tab([
             self._the(
                 "Bước 4a — Chế độ phát",
@@ -1898,7 +1906,7 @@ class AppDesktop:
 
                 def _ap_dung(moi=moi, ve_lai_log=ve_lai_log,
                              dang_chay=dang_chay, viec=viec,
-                             vua_xong=vua_xong, xong=xong):
+                             vua_xong=vua_xong, xong=xong, ds=ds_tt):
                     if ve_lai_log:
                         self._log_list.controls = []
                     for dong in moi:
@@ -1913,7 +1921,7 @@ class AppDesktop:
                         self._log_list.controls = \
                             self._log_list.controls[-400:]
                     self._cap_nhat_trang_thai(dang_chay, viec)
-                    self._ve_tien_trinh()
+                    self._ve_tien_trinh(ds)
                     if vua_xong:
                         self._sau_khi_viec_xong(xong)
 

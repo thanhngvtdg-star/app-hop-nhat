@@ -130,7 +130,7 @@ def doc_doan(thu_muc):
                 m = re.match(r"\[\s*[\d.]+\s*->\s*[\d.]+\s*\]\s*(.*)", line)
                 dong.append(m.group(1).strip() if m else line)
         if len(dong) == len(cum):
-            for d, text in zip(cum, dong):
+            for d, text in zip(cum, dong, strict=True):
                 d["text"] = text
             print(f"Da lay text da sua tu doan.txt ({len(dong)} doan).")
         else:

@@ -144,7 +144,7 @@ def kiem_tra_ghi_duoc():
             f"Thu muc app khong ghi duoc ({GOC}: {e}). App can ghi "
             "du-lieu/ va 'test bug/' ngay trong thu muc cua no — "
             "chuyen ca thu muc app ra cho ghi duoc (vd D:\\app-hop-nhat "
-            "hoac Desktop), dung de trong Program Files, roi chay lai.")
+            "hoac Desktop), dung de trong Program Files, roi chay lai.") from e
 
 
 def kiem_tra_driver_nvidia():

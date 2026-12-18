@@ -20,6 +20,7 @@ Cach dung:
 import argparse
 import gc
 import json
+import math
 import os
 import re
 import subprocess
@@ -240,7 +241,8 @@ def chia_cum(doan_asr):
             text = str(d.get("text") or "").strip()
         except (TypeError, ValueError, KeyError, AttributeError):
             continue
-        if bat_dau < 0 or ket_thuc <= bat_dau or not text:
+        if (not math.isfinite(bat_dau) or not math.isfinite(ket_thuc)
+                or bat_dau < 0 or ket_thuc <= bat_dau or not text):
             continue
         sach.append({"start": bat_dau, "end": ket_thuc, "text": text,
                      "words": d.get("words") or []})
@@ -261,8 +263,13 @@ def chia_cum(doan_asr):
                 "words": d["words"] + ke["words"]}]
         else:
             i += 1
-    return [{"start": round(d["start"], 3), "end": round(d["end"], 3),
-             "text": d["text"]} for d in cum if d["text"]]
+    ket_qua = []
+    for d in cum:
+        s_r = round(d["start"], 3)
+        e_r = round(d["end"], 3)
+        if d["text"] and e_r > s_r:
+            ket_qua.append({"start": s_r, "end": e_r, "text": d["text"]})
+    return ket_qua
 
 
 def main():

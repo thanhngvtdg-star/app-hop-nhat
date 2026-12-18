@@ -46,13 +46,16 @@ jobs:
         with:
           python-version: "3.11.9"
 
-      - name: Cai phu thuoc test co ban
+      - name: Cai phu thuoc test & lint (Ruff, Pytest, Hypothesis, DSP, Flet)
         run: |
           python -m pip install --upgrade pip
-          pip install numpy
+          pip install ruff pytest hypothesis numpy soundfile pyworld praat-parselmouth flet==1.1.2
 
-      - name: Chay unit tests & kiem tra cu phap
-        run: python -m unittest discover -s tests -v
+      - name: Quet loi tinh bang Ruff (E9, F, B, W6)
+        run: python -m ruff check . --config pyproject.toml
+
+      - name: Chay bo test day du (Pytest + Hypothesis + DSP + OBS + UI)
+        run: python -m pytest -v
 
   build:
     name: Build exe & bo cai dat Windows
@@ -203,18 +206,39 @@ jobs:
           }
           if ($rac) { throw "Phat hien file rac trong goi build: $($rac.FullName -join ', ')" }
 
-      - name: Cai Inno Setup va dong goi Setup exe
+      - name: Dong goi Setup exe bang Inno Setup Action
+        uses: Minionguyjpro/Inno-Setup-Action@v1.2.2
+        with:
+          path: app-hop-nhat/bo-cai-dat.iss
+          options: /DAppVersion=${{ steps.version.outputs.version }}
+
+      - name: Test cai dat & go bo Setup exe (/VERYSILENT)
         shell: pwsh
         run: |
-          choco install innosetup -y --no-progress
-          $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
-          if (-not (Test-Path $iscc)) { throw "Khong thay ISCC.exe" }
           $v = "${{ steps.version.outputs.version }}"
-          & $iscc "/DAppVersion=$v" bo-cai-dat.iss
-          if ($LASTEXITCODE -ne 0) { throw "ISCC.exe compile loi" }
           $setup = "../App-Hop-Nhat-Setup-v$v.exe"
           if (-not (Test-Path $setup)) { throw "Thieu $setup" }
           echo "setup=App-Hop-Nhat-Setup-v$v.exe" >> $env:GITHUB_ENV
+          $logCai = "../install-e2e.log"
+          $p = Start-Process -FilePath (Resolve-Path $setup) `
+            -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/LOG=$logCai" `
+            -Wait -PassThru
+          if ($p.ExitCode -ne 0) {
+            if (Test-Path $logCai) { Get-Content $logCai -Tail 60 }
+            throw "Cai dat thu /VERYSILENT loi (ma $($p.ExitCode))"
+          }
+          $dirCai = Join-Path $env:LOCALAPPDATA "App-Hop-Nhat"
+          $exeCai = Join-Path $dirCai "App-Hop-Nhat.exe"
+          if (-not (Test-Path $exeCai)) { throw "Thieu file exe sau cai dat: $exeCai" }
+          $p2 = Start-Process -FilePath $exeCai -ArgumentList "--kiem-tra" -Wait -PassThru -NoNewWindow
+          if ($p2.ExitCode -ne 0) { throw "App-Hop-Nhat.exe da cai --kiem-tra loi ($($p2.ExitCode))" }
+          & (Join-Path $dirCai "python-nhung\python.exe") -m pip --version
+          if ($LASTEXITCODE -ne 0) { throw "pip trong python-nhung sau cai dat loi" }
+          $uninst = Join-Path $dirCai "unins000.exe"
+          if (Test-Path $uninst) {
+            $p3 = Start-Process -FilePath $uninst -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART" -Wait -PassThru
+            if ($p3.ExitCode -ne 0) { throw "Go cai dat loi ($($p3.ExitCode))" }
+          }
 
       - name: Nen Portable Zip + SHA256SUMS
         shell: pwsh

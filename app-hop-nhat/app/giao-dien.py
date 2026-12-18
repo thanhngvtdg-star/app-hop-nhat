@@ -87,7 +87,7 @@ FILE_SCRIPT_OBS = os.path.join(THU_MUC_OBS, "obs-tron-app.py")
 # Tu dong: pool trung binh >= nguong nay (ban/giong) thi phat nguyen
 # ban — phai khop NGUONG_BAN_NGUYEN_BAN trong obs/obs-tron-app.py.
 NGUONG_BAN_NGUYEN_BAN = 30
-PHIEN_BAN = "1.7.5"
+PHIEN_BAN = "1.7.6"
 try:
     CONG = int(os.environ.get("APP_HOP_NHAT_CONG", "8765"))
     if not 1 <= CONG <= 65535:
@@ -806,8 +806,10 @@ def _kiem_tra_dung(viec="viec dang chay"):
 def _chuan_hoa_num_step(num_step):
     try:
         v = int(num_step)
-    except (TypeError, ValueError):
-        raise ValueError(f"num_step khong hop le: {num_step!r} (chon 16, 24 hoac 32).")
+    except (TypeError, ValueError) as err:
+        raise ValueError(
+            f"num_step khong hop le: {num_step!r} (chon 16, 24 hoac 32)."
+        ) from err
     if not 8 <= v <= 64:
         raise ValueError(f"num_step phai trong khoang 8-64 (nhan {v}).")
     return v
@@ -959,7 +961,6 @@ def _cham_diem_giong_mau(ds_ten):
     (toi da 3 diem). Luu sidecar <ten>.json canh file wav. Day la
     danh gia tu dong do ro chu - Dat nghe va xoa giong khong ung la
     quyet dinh cuoi. Whisper loi thi cham theo audio + ghi ro."""
-    import soundfile as sf
     _giai_phong_omnivoice_truoc_whisper()
     model_asr = None
     loi_asr = None
@@ -969,7 +970,6 @@ def _cham_diem_giong_mau(ds_ten):
         model_asr = chep_mod.nap_whisper("large-v3", ghi_log=ghi_log)
     except Exception as e:
         loi_asr = str(e)
-    ket_qua = {}
     ma_tt = tao_tien_trinh("Chấm điểm giọng mẫu", tong=len(ds_ten), don_vi="giọng")
     try:
         try:
@@ -989,8 +989,8 @@ def _cham_diem_giong_mau_that(ds_ten, model_asr, loi_asr, ma_tt):
         duong = os.path.join(THU_MUC_GIONG, ten)
         try:
             mang, _sr = sf.read(duong)
-        except Exception as e:
-            mang, loi_doc = [], str(e)
+        except Exception:
+            mang = []
         diem_audio, chi_tiet = _diem_audio(mang)
         ro_chu = None
         text_nghe = ""
@@ -1066,15 +1066,14 @@ def xoa_giong_mau(ten):
 
 
 def viec_tao_giong(so_luong, gioi_tinh="nu"):
-    import soundfile as sf
     try:
         so_luong = max(1, min(50, int(so_luong)))
-    except (TypeError, ValueError):
-        raise ValueError(f"So giong khong hop le: {so_luong!r} (1-50).")
+    except (TypeError, ValueError) as err:
+        raise ValueError(f"So giong khong hop le: {so_luong!r} (1-50).") from err
     if gioi_tinh not in INSTRUCT_GIOI_TINH:
         raise ValueError(f"Gioi tinh khong hop le: {gioi_tinh} "
                          "(nu / nam / ca-hai)")
-    model = nap_model()
+    nap_model()
     os.makedirs(THU_MUC_GIONG, exist_ok=True)
     co_san = [f for f in os.listdir(THU_MUC_GIONG) if f.endswith(".wav")]
     # Danh so theo so lon nhat da co + 1 (dem so file se trung ten khi
@@ -1164,7 +1163,6 @@ def ghep_video(file_goc, duong_audio):
 def _doc_va_ghep(ref_wav, ref_text, giu_nen, ten_nen="omnivoice",
                  diem=None, snapshot=None, num_step=32):
     num_step = _chuan_hoa_num_step(num_step)
-    import soundfile as sf
     if snapshot is not None:
         cum, tong, file_goc = snapshot
         cum = [dict(d) for d in cum]
@@ -1435,7 +1433,7 @@ def _chay_lenh_stream(cmd, mo_ta, on_dong=None):
             cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
             text=True, encoding="utf-8", errors="replace")
     except FileNotFoundError as e:
-        raise RuntimeError(f"Khong chay duoc lenh ({e}): {cmd[0]}")
+        raise RuntimeError(f"Khong chay duoc lenh ({e}): {cmd[0]}") from e
     TIEN_TRINH["proc"] = proc
     duoi = []
     try:
@@ -1531,7 +1529,7 @@ def _tai_file(url, dich):
         except Exception:
             pass
         raise RuntimeError(f"Khong tai duoc {ten} ({e}) - kiem tra mang "
-                           "roi bam lai nut Cai OpenVoice.")
+                           "roi bam lai nut Cai OpenVoice.") from e
 
 
 def viec_cai_openvoice():
@@ -1645,8 +1643,8 @@ def viec_ren_openvoice(mau_chon, tau):
                          "mau khong hop le).")
     try:
         tau = float(tau)
-    except (TypeError, ValueError):
-        raise ValueError(f"Tau khong hop le: {tau!r} (0,1-0,7).")
+    except (TypeError, ValueError) as err:
+        raise ValueError(f"Tau khong hop le: {tau!r} (0,1-0,7).") from err
     tau = max(0.1, min(0.7, tau))
     tt = trang_thai_openvoice()
     if not tt["da_cai"]:
@@ -1993,7 +1991,6 @@ def trang_thai_bien_tau():
     cac giong (chon giong it dung nhat truoc). VD video 30 phut, 81 ban
     -> 40,5 gio/giong.
     """
-    nhom = []
     tong_gio = 0.0
     try:
         cac_giong = sorted(d for d in os.listdir(THU_MUC_BIEN_TAU)
@@ -2074,8 +2071,8 @@ def viec_nhan_ban(ten_giong, so_ban):
         raise ValueError(f"Khong thay giong nen {ten_giong} trong du-lieu/giong/")
     try:
         so_ban = max(1, min(int(so_ban), 81))
-    except (TypeError, ValueError):
-        raise ValueError(f"So ban khong hop le: {so_ban!r} (1-81).")
+    except (TypeError, ValueError) as err:
+        raise ValueError(f"So ban khong hop le: {so_ban!r} (1-81).") from err
     ten_nhom = os.path.splitext(ten_giong)[0]
     thu_muc_ra = os.path.join(THU_MUC_BIEN_TAU, ten_nhom)
     os.makedirs(thu_muc_ra, exist_ok=True)
@@ -3834,8 +3831,8 @@ class XuLy(BaseHTTPRequestHandler):
     def _doc_json(self):
         try:
             n = int(self.headers.get("Content-Length", 0))
-        except (TypeError, ValueError):
-            raise ValueError("Content-Length khong hop le.")
+        except (TypeError, ValueError) as err:
+            raise ValueError("Content-Length khong hop le.") from err
         if n < 0 or n > 10 * 1024 * 1024:
             raise ValueError("Du lieu gui len qua lon hoac khong hop le.")
         if not n:
@@ -4092,8 +4089,8 @@ class XuLy(BaseHTTPRequestHandler):
                     raise ValueError("Danh sach mau khong hop le.")
                 try:
                     tau = float(tau)
-                except (TypeError, ValueError):
-                    raise ValueError("Tau khong hop le (0,1-0,7).")
+                except (TypeError, ValueError) as err:
+                    raise ValueError("Tau khong hop le (0,1-0,7).") from err
                 ok = chay_viec("ren-openvoice",
                                lambda mau_chon=mau_chon, tau=tau:
                                viec_ren_openvoice(mau_chon, tau))
@@ -4133,16 +4130,16 @@ class XuLy(BaseHTTPRequestHandler):
                 ten_giong = du_lieu["ten_giong"]
                 try:
                     so_ban = int(du_lieu.get("so_ban", 81))
-                except (TypeError, ValueError):
-                    raise ValueError("So ban khong hop le (1-81).")
+                except (TypeError, ValueError) as err:
+                    raise ValueError("So ban khong hop le (1-81).") from err
                 ok = chay_viec("nhan-ban",
                                lambda ten_giong=ten_giong, so_ban=so_ban:
                                viec_nhan_ban(ten_giong, so_ban))
             elif duong == "/api/tao-giong":
                 try:
                     so_luong = int(du_lieu.get("so_luong", 8))
-                except (TypeError, ValueError):
-                    raise ValueError("So giong khong hop le (1-50).")
+                except (TypeError, ValueError) as err:
+                    raise ValueError("So giong khong hop le (1-50).") from err
                 gioi_tinh = du_lieu.get("gioi_tinh", "nu")
                 if gioi_tinh not in INSTRUCT_GIOI_TINH:
                     raise ValueError("Gioi tinh khong hop le.")
@@ -4157,8 +4154,8 @@ class XuLy(BaseHTTPRequestHandler):
             elif duong == "/api/nhan-ban-tat-ca":
                 try:
                     so_ban = int(du_lieu.get("so_ban", 81))
-                except (TypeError, ValueError):
-                    raise ValueError("So ban khong hop le (1-81).")
+                except (TypeError, ValueError) as err:
+                    raise ValueError("So ban khong hop le (1-81).") from err
                 ok = chay_viec("nhan-ban-tat-ca",
                                lambda so_ban=so_ban:
                                viec_nhan_ban_tat_ca(so_ban))

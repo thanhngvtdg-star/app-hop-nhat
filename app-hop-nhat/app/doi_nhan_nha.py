@@ -418,7 +418,7 @@ def tong_hop_tu_phan_tich(doan_list, ds_phan_tich, ds_ty_le, y_goc, sr, n_mau,
     Aperiodicity duoc nhan HE_SO_GIAM_THO de bot tieng tho.
     """
     ket_qua = np.zeros(n_mau, dtype=np.float64)
-    for (a, b), (f0, sp, ap, t), ty_le in zip(doan_list, ds_phan_tich, ds_ty_le):
+    for (a, b), (f0, sp, ap, _t), ty_le in zip(doan_list, ds_phan_tich, ds_ty_le, strict=False):
         doan_goc = b - a
         if ty_le < NGUONG_CO_TIENG:
             ket_qua[a:b] = y_goc[a:b]
@@ -826,7 +826,7 @@ def lam_nhom_ban(nhom):
             doan_kiem_tra = pt.get("doan_kiem_tra")
         ds_phan_tich = []
         ds_manip = [] if cache_manip else None
-        for (a, b), ty_le in zip(pt["doan_list"], pt["ds_ty_le"]):
+        for (a, b), ty_le in zip(pt["doan_list"], pt["ds_ty_le"], strict=False):
             doan = y_kenh[a:b]
             if engine == "world":
                 ds_phan_tich.append(phan_tich_doan(doan, sr))

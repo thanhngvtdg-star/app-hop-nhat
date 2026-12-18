@@ -111,7 +111,6 @@ import re
 import shutil
 import subprocess
 import sys
-import tempfile
 import threading
 import time
 import traceback
@@ -1073,11 +1072,12 @@ def convert_ban(source, target, dich_cuoi, thu_muc_tam, tien_do=None):
     da_doi_doan = []
     noi_22050 = os.path.join(thu_muc_tam, "ov-noi-22050.wav")
     try:
+        n_doan = len(doan)
         for i, d in enumerate(doan):
             tmp_out = os.path.join(thu_muc_tam, "ov-out-%03d" % i)
             os.makedirs(tmp_out, exist_ok=True)
 
-            def _tien_do_doan(pct, _i=i, _n=len(doan)):
+            def _tien_do_doan(pct, _i=i, _n=n_doan):
                 if tien_do:
                     tien_do(int((_i + pct / 100.0) / _n * 100))
 
