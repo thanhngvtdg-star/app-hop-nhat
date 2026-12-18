@@ -247,10 +247,50 @@ def tim_python():
 def chay(lenh, viec):
     print("+", " ".join(lenh))
     ket = subprocess.run(lenh, cwd=GOC)
+    if ket.returncode == 3221225786:
+        raise RuntimeError(
+            f"{viec} bi ngat ngang (Ctrl+C hoac cua so terminal bi dong "
+            f"luc dang tai, ma {ket.returncode}) — hay mo lai app va giu "
+            "cua so den mo den khi tai xong: " + " ".join(lenh))
     if ket.returncode != 0:
         raise RuntimeError(f"{viec} loi (ma {ket.returncode}): "
                            + " ".join(lenh))
     return ket
+
+
+def _don_tam_site_packages(python):
+    """Xoa cac thu muc tam ~* con sot lai trong site-packages sau lan pip bi ngat."""
+    sp = None
+    try:
+        ket = subprocess.run(
+            python + ["-c", "import sysconfig; print(sysconfig.get_path('purelib'))"],
+            capture_output=True, text=True, timeout=15)
+        if ket.returncode == 0 and (ket.stdout or "").strip():
+            sp = ket.stdout.strip().splitlines()[-1].strip()
+    except Exception:
+        sp = None
+    if not sp and python and os.path.isfile(python[0]):
+        sp = os.path.join(os.path.dirname(os.path.abspath(python[0])),
+                          "Lib", "site-packages")
+    if not sp or not os.path.isdir(sp):
+        return 0
+    da_xoa = 0
+    try:
+        for entry in os.scandir(sp):
+            if entry.name.startswith("~"):
+                try:
+                    if entry.is_dir(follow_symlinks=False):
+                        shutil.rmtree(entry.path, ignore_errors=True)
+                    else:
+                        os.remove(entry.path)
+                    da_xoa += 1
+                except OSError:
+                    pass
+    except OSError:
+        pass
+    if da_xoa:
+        print(f"Da don {da_xoa} thu muc/file tam (~*) con sot lai trong site-packages.")
+    return da_xoa
 
 
 def _da_cai_du_thu_vien(python):
@@ -286,12 +326,13 @@ def cai_thu_vien(python, ep_cai=False):
     if not ep_cai and _da_cai_du_thu_vien(python):
         print("Thu vien da cai du — bo qua pip install (khoi dong nhanh).")
         return
-    print("Cai dat thu vien (lan dau se lau, can mang)...")
+    print("Cai dat thu vien (lan dau se lau, can mang — vui long giu cua so nay mo)...")
+    _don_tam_site_packages(python)
     chay(python + ["-m", "pip", "install", "--quiet",
                    "--no-warn-script-location", "--upgrade", "pip"],
          "nang cap pip")
     for goi in GOI_THU_VIEN:
-        chay(python + ["-m", "pip", "install", "--quiet",
+        chay(python + ["-m", "pip", "install", "--prefer-binary",
                        "--no-warn-script-location"] + goi,
              "cai thu vien " + " ".join(goi))
     print("Goi nho OpenVoice da san (repo + checkpoint chi tai khi "
@@ -348,8 +389,9 @@ def kiem_tra_gpu(python):
         nhan_cuda, index_url = _chon_index_cuda(cap)
         print(f"PyTorch CUDA chua chay duoc kernel tren GPU — dang cai ban "
               f"{nhan_cuda} (~2,5GB, chi 1 lan)...")
+        _don_tam_site_packages(python)
         chay(python + ["-m", "pip", "install", "--force-reinstall",
-                       "--no-warn-script-location",
+                       "--prefer-binary", "--no-warn-script-location",
                        "torch", "torchaudio", "--index-url", index_url],
              f"cai PyTorch CUDA ({nhan_cuda})")
     subprocess.run(python + ["-c",

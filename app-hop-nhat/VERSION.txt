@@ -1,3 +1,14 @@
+app-hop-nhat-1.7.7 — 18/12/2026
+
+Thay doi v1.7.7 (chong ngat pip 3221225786 + hien tien do cai thu vien):
+- mo-app.py: bo --quiet o cac dot cai GOI_THU_VIEN va them --prefer-binary
+  de cua so console hien ro % dang tai (tranh cam giac dung im khien nguoi
+  dung bam tat ngang), dong thoi tranh bien dich tu source.
+- Tu dong don cac thu muc/file tam ~* con sot lai trong site-packages
+  (_don_tam_site_packages) truoc khi cai thu vien hoac PyTorch CUDA.
+- Bat ma loi 3221225786 (0xC000013A - Ctrl+C / dong cua so luc dang tai)
+  de thong bao ro bang tieng Viet thay vi thong bao loi ky thuat chung.
+
 app-hop-nhat-1.7.6 — 18/12/2026
 
 Thay doi v1.7.6 (nang cap test/CI theo chuan GitHub + quet loi & toi uu toan bo app):

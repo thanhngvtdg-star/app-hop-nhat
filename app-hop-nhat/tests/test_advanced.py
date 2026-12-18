@@ -270,3 +270,28 @@ def test_app_desktop_build_and_edit_callbacks(tmp_path, monkeypatch):
             be.TRANG_THAI["viec"] = ""
     app._cap_nhat_trang_thai(False, "")
     assert app._nut_dung_toan_cuc.visible is False
+
+
+def test_mo_app_handles_ctrl_c_and_cleans_tilde_dirs(tmp_path, monkeypatch):
+    mo = _load("mo_app_pip_t", "mo-app.py")
+    sp = tmp_path / "Lib" / "site-packages"
+    sp.mkdir(parents=True)
+    bad_dir = sp / "~ibrosa"
+    bad_dir.mkdir()
+    (bad_dir / "junk.txt").write_text("x", encoding="utf-8")
+    good_dir = sp / "librosa"
+    good_dir.mkdir()
+
+    def _fake_run(cmd, **_kw):
+        if "sysconfig" in " ".join(cmd):
+            return types.SimpleNamespace(returncode=0, stdout=str(sp) + "\n", stderr="")
+        return types.SimpleNamespace(returncode=3221225786, stdout="", stderr="")
+
+    monkeypatch.setattr(mo.subprocess, "run", _fake_run)
+    removed = mo._don_tam_site_packages([sys.executable])
+    assert removed == 1
+    assert not bad_dir.exists()
+    assert good_dir.exists()
+
+    with pytest.raises(RuntimeError, match="3221225786"):
+        mo.chay([sys.executable, "-m", "pip"], "cai thu vien")
