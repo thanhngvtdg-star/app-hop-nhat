@@ -1,3 +1,17 @@
+app-hop-nhat-1.8.2 — 18/12/2026
+
+Thay doi v1.8.2 (sua loi FileNotFoundError SSL _MEI + tu cai Python 3.11 cho OBS):
+- app/app-desktop.py & app/giao-dien.py & mo-app.py:
+  + Fix triet de loi FileNotFoundError o httpcore2/huggingface_hub khi nap
+    OmniVoice/Whisper: khong bao gio truyen duong dan tam _MEI*/certifi/cacert.pem
+    cua PyInstaller exe sang tien trinh con pythonw.exe; tu dong go bo bien
+    SSL_CERT_FILE / REQUESTS_CA_BUNDLE tro vao _MEI hoac file da xoa va nap
+    lai tu certifi.where() cua python-nhung.
+- mo-app.py:
+  + Tu phat hien thieu Python day du cho OBS khi may da cai OBS Studio
+    (_tim_python_day_du_cho_obs) va ho tro tu tai/cai Python 3.11.9 per-user
+    khong can quyen Admin (cai_python_cho_obs) de OBS nap duoc obs-tron-app.py.
+
 app-hop-nhat-1.8.1 — 18/12/2026
 
 Thay doi v1.8.1 (sua loi SSL CERTIFICATE_VERIFY_FAILED + chia se Flet client tren may moi):

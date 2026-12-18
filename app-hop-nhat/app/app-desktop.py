@@ -39,19 +39,30 @@ import time
 import traceback
 import zipfile
 
-PHIEN_BAN_DESKTOP = "1.8.1"
+PHIEN_BAN_DESKTOP = "1.8.2"
 os.environ.setdefault("TORCH_COMPILE_DISABLE", "1")
 os.environ.setdefault("USE_HUB_KERNELS", "NO")
 
 
+def _xoa_bien_ssl_tam_mei(env_dict=None):
+    """Go SSL_CERT_FILE/REQUESTS_CA_BUNDLE neu tro vao _MEI tam hoac file khong ton tai."""
+    target = os.environ if env_dict is None else env_dict
+    for khoa in ("SSL_CERT_FILE", "REQUESTS_CA_BUNDLE", "CURL_CA_BUNDLE"):
+        cu = target.get(khoa, "")
+        if cu and ("_MEI" in cu or not os.path.isfile(cu)):
+            target.pop(khoa, None)
+
+
 def _chuan_bi_ssl_certifi():
-    """Dat SSL_CERT_FILE/REQUESTS_CA_BUNDLE theo certifi cho may Windows moi."""
-    if os.environ.get("SSL_CERT_FILE") and os.path.isfile(os.environ["SSL_CERT_FILE"]):
-        return os.environ["SSL_CERT_FILE"]
+    """Dat SSL_CERT_FILE/REQUESTS_CA_BUNDLE theo certifi cho may Windows moi
+    (chi dat trong tien trinh Python that, khong ghi duong dan _MEI tam cua exe)."""
+    _xoa_bien_ssl_tam_mei()
+    if getattr(sys, "frozen", False):
+        return None
     try:
         import certifi
         ca = certifi.where()
-        if ca and os.path.isfile(ca):
+        if ca and os.path.isfile(ca) and "_MEI" not in ca:
             os.environ["SSL_CERT_FILE"] = ca
             os.environ["REQUESTS_CA_BUNDLE"] = ca
             return ca
@@ -173,14 +184,15 @@ def _chay_app_chinh_tu_launcher(launcher, python):
     if not os.path.isfile(desktop):
         return False, 1, f"Không thấy {desktop} — giải nén thiếu thư mục app/ cạnh exe?"
     moi_truong = dict(os.environ)
+    _xoa_bien_ssl_tam_mei(moi_truong)
     moi_truong["APP_HOP_NHAT_DESKTOP_SAN_SANG"] = "1"
     flet_dir = _tim_flet_view_path(launcher)
     if flet_dir:
         moi_truong["FLET_VIEW_PATH"] = flet_dir
     ca = _chuan_bi_ssl_certifi()
-    if ca:
-        moi_truong.setdefault("SSL_CERT_FILE", ca)
-        moi_truong.setdefault("REQUESTS_CA_BUNDLE", ca)
+    if ca and "_MEI" not in ca:
+        moi_truong["SSL_CERT_FILE"] = ca
+        moi_truong["REQUESTS_CA_BUNDLE"] = ca
     elif python:
         try:
             kq_ca = subprocess.run(
@@ -189,7 +201,7 @@ def _chay_app_chinh_tu_launcher(launcher, python):
                 **launcher.kw_khong_cua_so())
             if kq_ca.returncode == 0:
                 ca_py = (kq_ca.stdout or "").strip().splitlines()[-1].strip()
-                if ca_py and os.path.isfile(ca_py):
+                if ca_py and os.path.isfile(ca_py) and "_MEI" not in ca_py:
                     moi_truong["SSL_CERT_FILE"] = ca_py
                     moi_truong["REQUESTS_CA_BUNDLE"] = ca_py
         except Exception:

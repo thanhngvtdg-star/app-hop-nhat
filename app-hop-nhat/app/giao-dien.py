@@ -55,13 +55,17 @@ from urllib.parse import urlparse, parse_qs, unquote
 os.environ.setdefault("TORCH_COMPILE_DISABLE", "1")
 # Tranh loi 429 HuggingFace cho kernels-community/rotary trong transformers >=5.x
 os.environ.setdefault("USE_HUB_KERNELS", "NO")
+for _ssl_k in ("SSL_CERT_FILE", "REQUESTS_CA_BUNDLE", "CURL_CA_BUNDLE"):
+    _ssl_cu = os.environ.get(_ssl_k, "")
+    if _ssl_cu and ("_MEI" in _ssl_cu or not os.path.isfile(_ssl_cu)):
+        os.environ.pop(_ssl_k, None)
 if not os.environ.get("SSL_CERT_FILE"):
     try:
         import certifi as _certifi
         _ca = _certifi.where()
-        if _ca and os.path.isfile(_ca):
+        if _ca and os.path.isfile(_ca) and "_MEI" not in _ca:
             os.environ["SSL_CERT_FILE"] = _ca
-            os.environ.setdefault("REQUESTS_CA_BUNDLE", _ca)
+            os.environ["REQUESTS_CA_BUNDLE"] = _ca
     except Exception:
         pass
 

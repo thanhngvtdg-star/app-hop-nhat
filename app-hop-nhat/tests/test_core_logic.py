@@ -357,6 +357,24 @@ class TestCoreLogic(unittest.TestCase):
             finally:
                 self.mo_mod.os.path.expanduser = orig_expand
 
+    def test_ssl_env_never_keeps_deleted_or_mei_path(self):
+        orig_ssl = os.environ.get("SSL_CERT_FILE")
+        orig_req = os.environ.get("REQUESTS_CA_BUNDLE")
+        try:
+            os.environ["SSL_CERT_FILE"] = r"C:\Temp\_MEI12345\certifi\cacert.pem"
+            os.environ["REQUESTS_CA_BUNDLE"] = r"C:\does\not\exist\cacert.pem"
+            ca = self.mo_mod._chuan_bi_ssl_certifi()
+            self.assertNotIn("_MEI", os.environ.get("SSL_CERT_FILE", ""))
+            self.assertNotIn("does\\not\\exist", os.environ.get("REQUESTS_CA_BUNDLE", ""))
+            if ca:
+                self.assertTrue(os.path.isfile(ca))
+        finally:
+            for k, old in (("SSL_CERT_FILE", orig_ssl), ("REQUESTS_CA_BUNDLE", orig_req)):
+                if old is None:
+                    os.environ.pop(k, None)
+                else:
+                    os.environ[k] = old
+
 
 if __name__ == "__main__":
     unittest.main()

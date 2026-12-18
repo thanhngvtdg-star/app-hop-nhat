@@ -149,19 +149,144 @@ def _doc_vcpp_x64():
 
 
 def _chuan_bi_ssl_certifi():
-    """Dung CA bundle cua certifi khi Windows moi chua cap nhat chung chi."""
-    if os.environ.get("SSL_CERT_FILE") and os.path.isfile(os.environ["SSL_CERT_FILE"]):
-        return os.environ["SSL_CERT_FILE"]
+    """Dung CA bundle cua certifi khi Windows moi chua cap nhat chung chi.
+    Bo qua duong dan tam _MEI cua PyInstaller de khong truyen sang tien trinh con."""
+    for khoa in ("SSL_CERT_FILE", "REQUESTS_CA_BUNDLE", "CURL_CA_BUNDLE"):
+        cu = os.environ.get(khoa, "")
+        if cu and ("_MEI" in cu or not os.path.isfile(cu)):
+            os.environ.pop(khoa, None)
     try:
         import certifi
         ca = certifi.where()
-        if ca and os.path.isfile(ca):
+        if ca and os.path.isfile(ca) and not getattr(sys, "frozen", False):
             os.environ["SSL_CERT_FILE"] = ca
             os.environ["REQUESTS_CA_BUNDLE"] = ca
+            return ca
+        if ca and os.path.isfile(ca):
             return ca
     except Exception:
         pass
     return None
+
+
+def _tai_file_ssl_an_toan(url, dich, on_dong=None, ua="AppHopNhat/1.8"):
+    """Tai file HTTPS voi certifi CA, loi SSL thi fallback curl.exe."""
+    import ssl
+    ca = _chuan_bi_ssl_certifi()
+    ctx = ssl.create_default_context(cafile=ca) if ca else None
+    ten = os.path.basename(dich)
+    try:
+        req = urllib.request.Request(url, headers={"User-Agent": ua})
+        with urllib.request.urlopen(req, timeout=180, context=ctx) as resp, open(dich, "wb") as out:
+            tong = int(resp.headers.get("Content-Length") or 0)
+            da_tai = 0
+            moc = 0
+            while True:
+                buf = resp.read(262144)
+                if not buf:
+                    break
+                out.write(buf)
+                da_tai += len(buf)
+                if on_dong and tong > 0 and (da_tai * 100 // tong) >= moc + 20:
+                    moc = da_tai * 100 // tong
+                    on_dong(f"Dang tai {ten}: {moc}% ({da_tai // 1048576}/{tong // 1048576} MB)")
+    except Exception as err_ssl:
+        curl = shutil.which("curl.exe") or shutil.which("curl")
+        if not curl:
+            raise err_ssl
+        if on_dong:
+            on_dong(f"Thu tai {ten} bang curl ({err_ssl})...")
+        r = subprocess.run([curl, "-fL", "-o", dich, url],
+                           capture_output=True, text=True, timeout=240,
+                           **kw_khong_cua_so())
+        if r.returncode != 0 or not os.path.isfile(dich):
+            raise RuntimeError(f"Tai {ten} loi ({r.returncode}): {err_ssl}") from err_ssl
+
+
+def _tim_python_day_du_cho_obs():
+    """Tra ve thu muc Python day du (co Lib/os.py, khong phai python-nhung) cho OBS."""
+    if os.name != "nt":
+        return sys.executable
+    ung_vien = []
+    if not getattr(sys, "frozen", False) and os.path.basename(os.path.dirname(sys.executable)).lower() != "python-nhung":
+        ung_vien.append(sys.executable)
+    for ten in ("python", "python3"):
+        p = shutil.which(ten)
+        if p:
+            ung_vien.append(p)
+    for ver in ("-3.11", "-3.10", "-3.12"):
+        try:
+            kq = subprocess.run(
+                ["py", ver, "-c", "import sys; print(sys.executable)"],
+                capture_output=True, text=True, timeout=15, **kw_khong_cua_so())
+            if kq.returncode == 0 and (kq.stdout or "").strip():
+                ung_vien.append(kq.stdout.strip().splitlines()[-1].strip())
+        except Exception:
+            pass
+    local_py = os.path.join(os.environ.get("LOCALAPPDATA", ""), "Programs", "Python")
+    if os.path.isdir(local_py):
+        try:
+            for e in os.scandir(local_py):
+                exe = os.path.join(e.path, "python.exe")
+                if os.path.isfile(exe):
+                    ung_vien.append(exe)
+        except OSError:
+            pass
+    for p in ung_vien:
+        d = os.path.dirname(os.path.abspath(p))
+        if os.path.basename(d).lower() == "python-nhung":
+            continue
+        if os.path.isfile(os.path.join(d, "Lib", "os.py")):
+            return d
+    return None
+
+
+def _co_obs_studio():
+    if os.name != "nt":
+        return False
+    for goc in (os.environ.get("ProgramFiles", r"C:\Program Files"),
+                os.environ.get("ProgramFiles(x86)", r"C:\Program Files (x86)"),
+                os.environ.get("LOCALAPPDATA", "")):
+        if goc and os.path.isfile(os.path.join(goc, "obs-studio", "bin", "64bit", "obs64.exe")):
+            return True
+    return False
+
+
+def cai_python_cho_obs(on_dong=None):
+    """Cai Python 3.11.9 day du (per-user, khong can Admin) de OBS nap script."""
+    if os.name != "nt":
+        return True
+    if _tim_python_day_du_cho_obs():
+        return True
+    url = "https://www.python.org/ftp/python/3.11.9/python-3.11.9-amd64.exe"
+    tam = os.path.join(os.environ.get("TEMP", GOC), "python-3.11.9-amd64.exe")
+    def _log(msg):
+        if on_dong is not None:
+            on_dong(msg)
+        else:
+            print(msg)
+
+    _log("Dang tai Python 3.11.9 day du cho OBS (khong can quyen Admin)...")
+    try:
+        _tai_file_ssl_an_toan(url, tam, on_dong=_log)
+        _log("Dang cai Python 3.11.9 (che do an /passive)...")
+        ket = subprocess.run(
+            [tam, "/passive", "InstallAllUsers=0", "PrependPath=1",
+             "Include_test=0", "Include_doc=0", "Include_pip=0"],
+            timeout=300, **kw_khong_cua_so())
+        d = _tim_python_day_du_cho_obs()
+        if d:
+            _log(f"[OK] Da cai Python cho OBS: {d}")
+            return True
+        if ket.returncode != 0:
+            raise RuntimeError(f"Cai Python 3.11.9 loi (ma {ket.returncode}).")
+        return bool(_tim_python_day_du_cho_obs())
+    finally:
+        try:
+            if os.path.isfile(tam):
+                os.remove(tam)
+        except OSError:
+            pass
 
 
 def cai_vcpp_x64(on_dong=None):
@@ -181,35 +306,7 @@ def cai_vcpp_x64(on_dong=None):
 
     _log("Dang tai Microsoft VC++ 2015-2022 Redistributable (x64)...")
     try:
-        import ssl
-        ca = _chuan_bi_ssl_certifi()
-        ctx = ssl.create_default_context(cafile=ca) if ca else None
-        try:
-            req = urllib.request.Request(url, headers={"User-Agent": "AppHopNhat/1.8"})
-            with urllib.request.urlopen(req, timeout=120, context=ctx) as resp, open(tam, "wb") as out:
-                tong = int(resp.headers.get("Content-Length") or 0)
-                da_tai = 0
-                moc = 0
-                while True:
-                    buf = resp.read(262144)
-                    if not buf:
-                        break
-                    out.write(buf)
-                    da_tai += len(buf)
-                    if tong > 0 and (da_tai * 100 // tong) >= moc + 20:
-                        moc = da_tai * 100 // tong
-                        _log(f"Dang tai VC++ x64: {moc}% ({da_tai // 1048576}/{tong // 1048576} MB)")
-        except Exception as err_ssl:
-            # Windows moi doi khi thieu chung chi goc cho urllib -> thu curl.exe san cua Windows
-            curl = shutil.which("curl.exe") or shutil.which("curl")
-            if not curl:
-                raise err_ssl
-            _log(f"Thu tai VC++ x64 bang curl ({err_ssl})...")
-            r = subprocess.run([curl, "-fL", "-o", tam, url],
-                               capture_output=True, text=True, timeout=180,
-                               **kw_khong_cua_so())
-            if r.returncode != 0 or not os.path.isfile(tam):
-                raise RuntimeError(f"Tai VC++ x64 loi ({r.returncode}): {err_ssl}") from err_ssl
+        _tai_file_ssl_an_toan(url, tam, on_dong=_log)
         _log("Dang cai VC++ 2015-2022 x64 (vui long xac nhan UAC neu Windows hoi)...")
         ket = subprocess.run(
             [tam, "/install", "/passive", "/norestart"],
@@ -731,6 +828,8 @@ def quet_moi_truong_plugin(python=None):
         python, _ = tim_python()
     vc_ok, vc_desc = _doc_vcpp_x64()
     lp_ok, lp_desc = kiem_tra_long_paths()
+    py_obs = _tim_python_day_du_cho_obs()
+    co_obs = _co_obs_studio()
     ffmpeg_ok = thu_muc_ffmpeg_kem() is not None or bool(shutil.which("ffmpeg"))
     ffmpeg_desc = chuan_bi_path_ffmpeg()
     driver = kiem_tra_driver_nvidia()
@@ -769,6 +868,12 @@ def quet_moi_truong_plugin(python=None):
          "trang_thai": gpu_state, "mo_ta": gpu_msg, "bat_buoc": False},
         {"ma": "long_paths", "ten": "Windows LongPathsEnabled",
          "trang_thai": "ok" if lp_ok else "canh_bao", "mo_ta": lp_desc, "bat_buoc": False},
+        {"ma": "python_obs", "ten": "Python 3.11 đầy đủ cho OBS",
+         "trang_thai": "ok" if py_obs else ("thieu" if co_obs else "tuy_chon"),
+         "mo_ta": (f"Đã sẵn sàng: {py_obs}" if py_obs
+                   else ("Đã cài OBS nhưng thiếu Python đầy đủ để chạy script"
+                         if co_obs else "Chỉ cần khi cài OBS Studio phát live")),
+         "bat_buoc": False},
     ]
     can_cai = []
     if not vc_ok:
@@ -777,6 +882,8 @@ def quet_moi_truong_plugin(python=None):
         can_cai.append("thu_vien")
     if gpu_state == "thieu" and driver and python:
         can_cai.append("gpu_cuda")
+    if co_obs and not py_obs:
+        can_cai.append("python_obs")
     san_sang_nhanh = bool(python) and vc_ok and lib_ok and (gpu_state == "ok")
     return {
         "python": python,
@@ -829,6 +936,13 @@ def cai_tat_ca_thieu(python, on_dong=None, on_buoc=None, dung_event=None,
     cuda_ok = kiem_tra_gpu(python, on_dong=_log, dung_event=dung_event,
                            dang_ky_proc=dang_ky_proc)
     _buoc("gpu_cuda", "ok", "GPU CUDA san sang" if cuda_ok else "Che do CPU")
+
+    if _co_obs_studio() and not _tim_python_day_du_cho_obs():
+        _buoc("python_obs", "dang_cai", "Dang cai Python 3.11.9 cho OBS...")
+        try:
+            cai_python_cho_obs(on_dong=_log)
+        except Exception as err_py_obs:
+            _log(f"CANH BAO: chua cai duoc Python 3.11 cho OBS ({err_py_obs}) — app van dung duoc.")
     return quet_moi_truong_plugin(python)
 
 
